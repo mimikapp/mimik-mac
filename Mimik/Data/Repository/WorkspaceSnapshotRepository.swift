@@ -6,6 +6,8 @@
 import Foundation
 
 protocol WorkspaceSnapshotRepository {
+  func export(workspaceId: UUID) async throws -> WorkspaceSnapshotFile
+
   func importSnapshot(
     _ snapshot: WorkspaceSnapshotFile,
     resolvedName: String
@@ -13,7 +15,8 @@ protocol WorkspaceSnapshotRepository {
 
   func replaceWorkspaceFromSnapshot(
     workspaceId: UUID,
-    snapshot: WorkspaceSnapshotFile
+    snapshot: WorkspaceSnapshotFile,
+    expected: WorkspaceSnapshotFile
   ) async throws -> WorkspaceDTO
 }
 
@@ -22,6 +25,10 @@ final class WorkspaceSnapshotRepositoryImpl: WorkspaceSnapshotRepository {
 
   init(localSource: WorkspaceSnapshotLocalDataSource) {
     self.localSource = localSource
+  }
+
+  func export(workspaceId: UUID) async throws -> WorkspaceSnapshotFile {
+    try await localSource.export(workspaceId: workspaceId)
   }
 
   func importSnapshot(
@@ -33,8 +40,9 @@ final class WorkspaceSnapshotRepositoryImpl: WorkspaceSnapshotRepository {
 
   func replaceWorkspaceFromSnapshot(
     workspaceId: UUID,
-    snapshot: WorkspaceSnapshotFile
+    snapshot: WorkspaceSnapshotFile,
+    expected: WorkspaceSnapshotFile
   ) async throws -> WorkspaceDTO {
-    try await localSource.replaceWorkspaceFromSnapshot(workspaceId: workspaceId, snapshot)
+    try await localSource.replaceWorkspaceFromSnapshot(workspaceId: workspaceId, snapshot, expected: expected)
   }
 }

@@ -56,6 +56,9 @@ struct WSVersionControlScreen: View {
             authorSetupSection(name: $vm.authorName, email: $vm.authorEmail)
           } else if let status = viewModel.status {
             statusSection(status)
+            if viewModel.latestSummary != nil {
+              Button("View latest sync summary") { viewModel.showingSummary = true }
+            }
             if status.remoteOriginURL == nil || isEditingRemote {
               remoteSection(remoteURL: $vm.remoteURL)
             }
@@ -69,6 +72,9 @@ struct WSVersionControlScreen: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(Color.white)
+    .sheet(isPresented: $vm.showingSummary) {
+      if let summary = viewModel.latestSummary { WorkspaceSyncSummaryView(summary: summary) }
+    }
     .navigationTitle("Version Control — \(data.name)")
     .onAppear {
       viewModel.refresh(workspaceId: data.id)
@@ -337,7 +343,7 @@ struct WSVersionControlScreen: View {
 
       if viewModel.hasRemoteConfigured {
         Text(
-          "Sync from remote combines team changes from Git with your work in this app, updates the project folder, and saves a merge commit. Then use Push. Auth uses your system's Git credentials."
+          "Sync from remote shows incoming changes and keeps independent local edits. Conflicting edits pause the sync for review. Use Push to share your commits."
         )
         .font(.caption)
         .foregroundStyle(.secondary)

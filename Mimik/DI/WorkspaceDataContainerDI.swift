@@ -57,12 +57,7 @@ extension Container {
 
   var exportWorkspaceUsecase: Factory<ExportWorkspaceUsecase> {
     self {
-      ExportWorkspaceUsecase(
-        workspaceRepository: self.workspaceRepository(),
-        appsRepository: self.appsRepository(),
-        languagesRepository: self.workspaceLangRepo(),
-        translationRepository: self.trslnRepo()
-      )
+      ExportWorkspaceUsecase(snapshots: self.workspaceSnapshotRepository())
     }
   }
 

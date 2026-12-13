@@ -4,8 +4,10 @@
 //
 
 import Foundation
+import os
 
 final class WorkspaceVcsUsecase {
+  private static let activeSyncs = OSAllocatedUnfairLock(initialState: Set<UUID>())
   private let workspaceRepository: WorkspaceRepository
   private let exportUsecase: ExportWorkspaceUsecase
   private let snapshotRepository: WorkspaceSnapshotRepository
@@ -80,51 +82,35 @@ final class WorkspaceVcsUsecase {
     return GitCommandRunner.repositoryStatus(rootURL: root)
   }
 
-  /// Fetches the remote snapshot, merges it with this workspace in Core Data, rewrites the repo, and commits.
-  func syncFromRemote(for workspace: WorkspaceDTO) async throws -> GitRepositoryStatus {
+  func syncFromRemote(for workspace: WorkspaceDTO) async throws -> (GitRepositoryStatus, WorkspaceSyncSummary) {
+    guard Self.activeSyncs.withLock({ $0.insert(workspace.id).inserted }) else {
+      throw WorkspaceSyncError("This workspace is already syncing.")
+    }
+    defer { _ = Self.activeSyncs.withLock { $0.remove(workspace.id) } }
     let root = try repositoryRoot(for: workspace)
-    try GitCommandRunner.fetch(at: root)
-    let branch = GitCommandRunner.currentBranch(at: root) ?? "main"
-    guard GitCommandRunner.remoteBranchExists(at: root, branch: branch) else {
-      throw GitCommandError.remoteBranchNotFound
+    let git = try WorkspaceGitSync(root: root)
+    let remote = try WorkspaceRepositorySnapshotIO.loadSnapshot(fromRepositoryRoot: root, gitRevision: git.remote)
+    let base = git.base == git.remote ? remote : try WorkspaceRepositorySnapshotIO.loadSnapshot(fromRepositoryRoot: root, gitRevision: git.base)
+    let local = try await exportUsecase.exportForRepository(workspaceId: workspace.id)
+    var result = try WorkspaceSnapshotMerger.merge(base: base, local: local, remote: remote)
+    var matchesHead = false
+    if git.base == git.remote {
+      let head = git.head == git.remote ? remote : try WorkspaceRepositorySnapshotIO.loadSnapshot(fromRepositoryRoot: root, gitRevision: git.head)
+      matchesHead = try WorkspaceSnapshotMerger.merge(base: head, local: local, remote: head).summary.kept.isEmpty
     }
-
-    let localSnapshot = try await exportUsecase.exportForRepository(workspaceId: workspace.id)
-    let remoteRevision = "origin/\(branch)"
-    let remoteSnapshot = try WorkspaceRepositorySnapshotIO.loadSnapshot(
-      fromRepositoryRoot: root,
-      gitRevision: remoteRevision
-    )
-
-    guard remoteSnapshot.workspace.id == workspace.id else {
-      throw GitCommandError.snapshotWorkspaceMismatch
+    let prepared = try git.prepare(snapshot: result.snapshot, matchesRemote: result.summary.kept.isEmpty,
+                                   matchesHead: matchesHead, author: MimikAuthorPreferences.identityForCommits)
+    try git.checkCheckout()
+    if !result.summary.incoming.isEmpty {
+      // Apply Core Data first. If Git cannot advance, the original merge base is still available
+      // and retrying the same three-way merge preserves already-applied changes.
+      _ = try await snapshotRepository.replaceWorkspaceFromSnapshot(workspaceId: workspace.id, snapshot: result.snapshot, expected: local)
     }
-
-    let merged = WorkspaceSnapshotMerger.merge(local: localSnapshot, remote: remoteSnapshot)
-    try merged.validateForImport()
-
-    _ = try await snapshotRepository.replaceWorkspaceFromSnapshot(
-      workspaceId: workspace.id,
-      snapshot: merged
-    )
-
-    try GitCommandRunner.resetHardToRemote(at: root)
-
-    let plan = try WorkspaceRepositorySnapshotIO.plan(for: merged)
-    _ = try WorkspaceRepositorySnapshotIO.writeSplitSnapshot(plan: plan, to: root)
-    try GitCommandRunner.stageAll(at: root)
-
-    if try GitCommandRunner.hasStagedOrUnstagedChanges(at: root) {
-      let author = try MimikAuthorPreferences.identityForCommits()
-      try GitCommandRunner.commit(
-        at: root,
-        message: "Sync workspace with remote",
-        author: author
-      )
+    do { try git.advance(to: prepared) } catch {
+      throw WorkspaceSyncError("Could not finish updating Git. Your workspace edits are saved. Sync again after checking the repository. \(error.localizedDescription)")
     }
-
-    try await persistContentHash(workspaceId: workspace.id, plan: plan)
-    return GitCommandRunner.repositoryStatus(rootURL: root)
+    result.summary.revision = git.remote
+    return (GitCommandRunner.repositoryStatus(rootURL: root), result.summary)
   }
 
   func listCommits(for workspace: WorkspaceDTO, limit: Int = 50) async -> [GitCommitSummary] {
@@ -180,32 +166,5 @@ final class WorkspaceVcsUsecase {
       id: workspaceId,
       hash: plan.contentHash
     )
-  }
-
-  private func applyRepositorySnapshot(to workspace: WorkspaceDTO, root: URL) async throws {
-    let snapshot: WorkspaceSnapshotFile
-    do {
-      snapshot = try WorkspaceRepositorySnapshotIO.loadSnapshot(fromRepositoryRoot: root)
-    } catch {
-      snapshot = try WorkspaceRepositorySnapshotIO.loadSnapshot(
-        fromRepositoryRoot: root,
-        gitRevision: "HEAD"
-      )
-    }
-    guard snapshot.workspace.id == workspace.id else {
-      throw GitCommandError.snapshotWorkspaceMismatch
-    }
-    try snapshot.validateForImport()
-    _ = try await snapshotRepository.replaceWorkspaceFromSnapshot(
-      workspaceId: workspace.id,
-      snapshot: snapshot
-    )
-    if let manifest = WorkspaceRepositorySnapshotIO.loadManifest(fromRepositoryRoot: root),
-       let hash = manifest.contentHash
-    {
-      _ = try await workspaceRepository.setVcsLastCommittedContentHash(id: workspace.id, hash: hash)
-    } else if let plan = try? WorkspaceRepositorySnapshotIO.plan(for: snapshot) {
-      _ = try await workspaceRepository.setVcsLastCommittedContentHash(id: workspace.id, hash: plan.contentHash)
-    }
   }
 }

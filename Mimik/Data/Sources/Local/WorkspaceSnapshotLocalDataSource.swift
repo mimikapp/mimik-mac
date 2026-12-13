@@ -5,11 +5,112 @@
 
 @preconcurrency import CoreData
 
-final class WorkspaceSnapshotLocalDataSource {
+// The context is immutable here and all managed-object access runs inside context.perform.
+final class WorkspaceSnapshotLocalDataSource: @unchecked Sendable {
   private let context: NSManagedObjectContext
 
   init(context: NSManagedObjectContext) {
     self.context = context
+  }
+
+  func export(workspaceId: UUID) async throws -> WorkspaceSnapshotFile {
+    try await context.perform { try self.capture(workspaceId: workspaceId) }
+  }
+
+  // Called on the context queue, including the optimistic check immediately before replacement.
+  private func capture(workspaceId: UUID) throws -> WorkspaceSnapshotFile {
+    let inWorkspace = NSPredicate(format: "workspaceId == %@", workspaceId as CVarArg)
+    func fetch<T>(_ request: NSFetchRequest<T>, _ predicate: NSPredicate) throws -> [T] {
+      request.predicate = predicate
+      return try context.fetch(request)
+    }
+    guard let workspaceEntity = try fetch(WorkspaceEntity.fetchRequest(), NSPredicate(format: "id == %@", workspaceId as CVarArg)).first else {
+      throw WorkspaceSnapshotError.importFailed("Workspace not found.")
+    }
+    let workspace = workspaceEntity.toDTO()
+
+    let langEntities = try fetch(WorkspaceLangEntity.fetchRequest(), inWorkspace)
+    let languages = langEntities.map { entity in
+      WorkspaceLanguageExportRecord(
+        id: entity.id!,
+        code: entity.code!,
+        active: entity.active,
+        author: entity.author ?? "",
+        createdAt: entity.createdAt ?? Date(),
+        updatedAt: entity.updatedAt ?? Date()
+      )
+    }
+
+    let apps = try fetch(AppEntity.fetchRequest(), inWorkspace).map { $0.toDTO() }.map {
+      WorkspaceAppExportRecord(
+        id: $0.id,
+        name: $0.name,
+        description: $0.desc,
+        platformId: $0.appPlatformId,
+        createdAt: $0.createdAt,
+        updatedAt: $0.updatedAt,
+        lastAccessed: $0.lastAccessed
+      )
+    }
+
+    let groups = try fetch(TranslationGroupEntity.fetchRequest(), inWorkspace).map { $0.toDTO() }.map {
+      WorkspaceTranslationGroupExportRecord(
+        id: $0.id,
+        key: $0.key,
+        parentGroupId: $0.parentGroupId,
+        createdAt: $0.createdAt,
+        updatedAt: $0.updatedAt
+      )
+    }
+
+    let keys = try fetch(TranslationKeyEntity.fetchRequest(), inWorkspace).map { $0.toDTO() }
+    let keyRecords = keys.map {
+      WorkspaceTranslationKeyExportRecord(
+        id: $0.id,
+        key: $0.key,
+        author: $0.author,
+        groupId: $0.groupId,
+        excludedAppIds: $0.excludedApps,
+        createdAt: $0.createdAt,
+        updatedAt: $0.updatedAt
+      )
+    }
+
+    let keyIds = keys.map(\.id)
+    let values = try fetch(TranslationValueEntity.fetchRequest(), NSPredicate(format: "keyId IN %@", keyIds)).map { $0.toDTO() }.map {
+      WorkspaceTranslationValueExportRecord(
+        id: $0.id,
+        keyId: $0.keyId,
+        languageCode: $0.lang,
+        value: $0.value,
+        approved: $0.approved,
+        approvedBy: $0.approvedBy,
+        translatedBy: $0.translatedBy,
+        appId: $0.appId,
+        createdAt: $0.createdAt,
+        updatedAt: $0.updatedAt
+      )
+    }
+
+    return WorkspaceSnapshotFile(
+      schemaVersion: MimikWorkspaceExportSchema.currentVersion,
+      format: MimikWorkspaceExportSchema.formatIdentifier,
+      exportedAt: Date(),
+      workspace: WorkspaceExportRecord(
+        id: workspace.id,
+        name: workspace.name,
+        description: workspace.desc,
+        defaultLanguageCode: workspace.defLang,
+        createdAt: workspace.createdAt,
+        updatedAt: workspace.updatedAt,
+        lastAccessed: workspace.lastAccessed
+      ),
+      languages: languages,
+      apps: apps,
+      translationGroups: groups,
+      translationKeys: keyRecords,
+      translationValues: values
+    )
   }
 
   func importSnapshot(
@@ -124,7 +225,8 @@ final class WorkspaceSnapshotLocalDataSource {
   /// Replaces translation content in an existing workspace from a repo snapshot (same IDs as the JSON).
   func replaceWorkspaceFromSnapshot(
     workspaceId: UUID,
-    _ snapshot: WorkspaceSnapshotFile
+    _ snapshot: WorkspaceSnapshotFile,
+    expected: WorkspaceSnapshotFile
   ) async throws -> WorkspaceDTO {
     guard snapshot.workspace.id == workspaceId else {
       throw WorkspaceSnapshotError.importFailed(
@@ -136,7 +238,15 @@ final class WorkspaceSnapshotLocalDataSource {
     var dto: WorkspaceDTO?
 
     try await context.perform { [weak self] in
-      guard let context = self?.context else { return }
+      guard let self else { return }
+      let context = self.context
+      let current = try self.capture(workspaceId: workspaceId)
+      let comparison = try WorkspaceSnapshotMerger.merge(base: expected, local: current, remote: expected)
+      guard comparison.summary.kept.isEmpty, !context.hasChanges else {
+        throw WorkspaceSyncError("Your workspace changed during sync. Sync again to include the latest edits.")
+      }
+      var saved = false
+      defer { if !saved { context.rollback() } }
 
       let workspaceRequest = NSFetchRequest<WorkspaceEntity>(entityName: "WorkspaceEntity")
       workspaceRequest.predicate = NSPredicate(format: "id == %@", workspaceId as CVarArg)
@@ -212,6 +322,7 @@ final class WorkspaceSnapshotLocalDataSource {
       }
 
       try context.save()
+      saved = true
       dto = workspace.toDTO()
     }
 

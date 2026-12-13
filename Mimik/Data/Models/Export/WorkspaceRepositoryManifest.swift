@@ -272,7 +272,7 @@ enum WorkspaceRepositorySnapshotIO {
     let languages: LanguagesEnvelope = try gitLoad("\(prefix)/\(MimikWorkspaceExportSchema.repositoryLanguagesFileName)")
     let apps: AppsEnvelope = try gitLoad("\(prefix)/\(MimikWorkspaceExportSchema.repositoryAppsFileName)")
 
-    let paths = GitCommandRunner.listTrackedFiles(
+    let paths = try GitCommandRunner.listTrackedFiles(
       at: repoRoot,
       revision: revision,
       under: prefix
@@ -287,18 +287,13 @@ enum WorkspaceRepositorySnapshotIO {
     let valuesPrefix = "\(prefix)/\(MimikWorkspaceExportSchema.repositoryValuesDirectoryName)/"
 
     for path in paths {
-      if path.hasPrefix(groupsPrefix), path.hasSuffix(".json"),
-         let data = GitCommandRunner.fileContents(at: repoRoot, revision: revision, path: path)
-      {
-        groups.append(try WorkspaceSnapshotCodec.decodeValue(WorkspaceTranslationGroupExportRecord.self, from: data))
-      } else if path.hasPrefix(keysPrefix), path.hasSuffix(".json"),
-                let data = GitCommandRunner.fileContents(at: repoRoot, revision: revision, path: path)
-      {
-        keys.append(try WorkspaceSnapshotCodec.decodeValue(WorkspaceTranslationKeyExportRecord.self, from: data))
-      } else if path.hasPrefix(valuesPrefix), path.hasSuffix(".json"),
-                let data = GitCommandRunner.fileContents(at: repoRoot, revision: revision, path: path)
-      {
-        let envelope = try WorkspaceSnapshotCodec.decodeValue(ValuesEnvelope.self, from: data)
+      guard path.hasSuffix(".json") else { continue }
+      if path.hasPrefix(groupsPrefix) {
+        groups.append(try gitLoad(path))
+      } else if path.hasPrefix(keysPrefix) {
+        keys.append(try gitLoad(path))
+      } else if path.hasPrefix(valuesPrefix) {
+        let envelope: ValuesEnvelope = try gitLoad(path)
         values.append(contentsOf: envelope.values)
       }
     }

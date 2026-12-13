@@ -20,6 +20,8 @@ final class WSVersionControlViewModel {
 
   var workspace: WorkspaceDTO?
   var status: GitRepositoryStatus?
+  var latestSummary: WorkspaceSyncSummary?
+  var showingSummary = false
   var commits: [GitCommitSummary] = []
   var commitMessage: String = ""
   var remoteURL: String = ""
@@ -89,6 +91,7 @@ final class WSVersionControlViewModel {
     isLoading = true
     errorMessage = nil
     loadAuthorFromPreferences()
+    latestSummary = WorkspaceSyncSummary.latest(for: workspaceId)
     Task {
       do {
         let ws = try await getWorkspaceUsecase.get(id: workspaceId)
@@ -204,13 +207,21 @@ final class WSVersionControlViewModel {
     successMessage = nil
     Task {
       do {
-        let repoStatus = try await vcsUsecase.syncFromRemote(for: workspace)
+        let (repoStatus, summary) = try await vcsUsecase.syncFromRemote(for: workspace)
+        var message = summary.headline
+        do { try summary.save(for: workspaceId) } catch {
+          message += ". The summary could not be saved on this Mac."
+        }
         await finishWorkspaceAction(
           workspaceId: workspaceId,
           repoStatus: repoStatus,
-          success: "Synced with remote. Your local changes and team changes are merged. Push to share with others."
+          success: message
         )
-        await MainActor.run { isSubmitting = false }
+        await MainActor.run {
+          latestSummary = summary
+          showingSummary = !summary.incoming.isEmpty
+          isSubmitting = false
+        }
       } catch {
         await MainActor.run {
           presentError((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)

@@ -222,17 +222,8 @@ enum GitCommandRunner {
     return .bothChanged(localAhead: ahead, teamBehind: behind)
   }
 
-  static func listTrackedFiles(at rootURL: URL, revision: String, under prefix: String) -> [String] {
-    guard isInsideWorkTree(at: rootURL) else { return [] }
-    let trimmed = prefix.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-    guard
-      let output = try? run(
-        in: rootURL,
-        arguments: ["ls-tree", "-r", "--name-only", revision, trimmed]
-      )
-    else {
-      return []
-    }
+  static func listTrackedFiles(at rootURL: URL, revision: String, under prefix: String) throws -> [String] {
+    let output = try run(in: rootURL, arguments: ["ls-tree", "-r", "--name-only", revision, "--", prefix])
     return output.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
   }
 
@@ -245,15 +236,6 @@ enum GitCommandRunner {
       return nil
     }
     return text.data(using: .utf8)
-  }
-
-  static func resetHardToRemote(at rootURL: URL, remote: String = "origin") throws {
-    guard isInsideWorkTree(at: rootURL) else {
-      throw GitCommandError.invalidRepository(rootURL)
-    }
-    let branch = currentBranch(at: rootURL) ?? "main"
-    try fetch(at: rootURL, remote: remote)
-    _ = try run(in: rootURL, arguments: ["reset", "--hard", "\(remote)/\(branch)"])
   }
 
   static func forcePushWithLease(at rootURL: URL, remote: String = "origin") throws {
@@ -314,7 +296,7 @@ enum GitCommandRunner {
   }
 
   @discardableResult
-  private static func run(in directory: URL?, arguments: [String]) throws -> String {
+  static func run(in directory: URL?, arguments: [String]) throws -> String {
     guard let gitExecutableURL else {
       throw GitCommandError.gitNotAvailable
     }
@@ -340,10 +322,13 @@ enum GitCommandRunner {
       throw GitCommandError.gitNotAvailable
     }
 
-    process.waitUntilExit()
-
+    // Drain stderr concurrently with stdout so a full pipe cannot block the child.
+    let errors = DispatchQueue(label: "Mimik.Git.stderr")
+    var errData = Data()
+    errors.async { errData = stderr.fileHandleForReading.readDataToEndOfFile() }
     let outData = stdout.fileHandleForReading.readDataToEndOfFile()
-    let errData = stderr.fileHandleForReading.readDataToEndOfFile()
+    errors.sync {}
+    process.waitUntilExit()
     let out = String(data: outData, encoding: .utf8)?
       .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     let err = String(data: errData, encoding: .utf8)?

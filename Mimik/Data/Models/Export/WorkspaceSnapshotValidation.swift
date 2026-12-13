@@ -29,6 +29,29 @@ extension WorkspaceSnapshotFile {
       throw WorkspaceSnapshotError.invalidDefaultLanguage
     }
 
+    guard Set(apps.map(\.id)).count == apps.count,
+          Set(languages.map(\.id)).count == languages.count,
+          Set(translationGroups.map(\.id)).count == translationGroups.count,
+          Set(translationKeys.map(\.id)).count == translationKeys.count,
+          Set(translationValues.map(\.id)).count == translationValues.count else {
+      throw WorkspaceSnapshotError.importFailed("The snapshot contains repeated record IDs.")
+    }
+    let parents = Dictionary(uniqueKeysWithValues: translationGroups.compactMap { group in
+      group.parentGroupId.map { (group.id, $0) }
+    })
+    var checked = Set<UUID>()
+    for group in translationGroups {
+      var path = Set<UUID>()
+      var current: UUID? = group.id
+      while let id = current, !checked.contains(id) {
+        guard path.insert(id).inserted else {
+          throw WorkspaceSnapshotError.importFailed("The snapshot contains a circular group hierarchy.")
+        }
+        current = parents[id]
+      }
+      checked.formUnion(path)
+    }
+
     let groupIds = Set(translationGroups.map(\.id))
     for group in translationGroups {
       if let parentId = group.parentGroupId, !groupIds.contains(parentId) {
