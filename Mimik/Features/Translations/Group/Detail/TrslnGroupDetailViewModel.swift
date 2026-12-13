@@ -35,6 +35,8 @@ class TrslnGroupDetailViewModel {
   var childGroups: ViewState<[TranslationGroupDTO]> = .loading()
   var keys: ViewState<[KeyListItem]> = .loading()
   var workspaceApps: ViewState<[WSAppDTO]> = .loading()
+  var activeLanguages: [WSLangDTO] = []
+  var defaultLang: String = ""
   var bulkAITranslateResult: ViewState<String> = .idle()
 
   /// Loads the direct subgroups and keys that live inside `groupId`, plus
@@ -56,9 +58,14 @@ class TrslnGroupDetailViewModel {
           childrenTask, rawKeysTask, workspaceTask, addedLangsTask, appsTask
         )
 
-        let activeLangCodes = addedLangs.values
+        let activeLangs = addedLangs.values
           .filter { $0.active }
-          .map { $0.code }
+          .sorted { lhs, rhs in
+            if lhs.code == workspace.defLang { return true }
+            if rhs.code == workspace.defLang { return false }
+            return lhs.name < rhs.name
+          }
+        let activeLangCodes = activeLangs.map(\.code)
 
         let values = try await valueUsecase.getValues(forKeyIds: rawKeys.map { $0.id })
         let valuesByKeyId = Dictionary(grouping: values, by: { $0.keyId })
@@ -88,6 +95,8 @@ class TrslnGroupDetailViewModel {
           childGroups = .success(data: children)
           keys = .success(data: items)
           workspaceApps = .success(data: apps)
+          activeLanguages = activeLangs
+          defaultLang = workspace.defLang
         }
       } catch {
         await MainActor.run {

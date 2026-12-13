@@ -76,6 +76,12 @@ extension Container {
       ExportAppTranslationsUsecase(repo: self.trslnRepo())
     }
   }
+
+  var importAppTranslationsUsecase: Factory<ImportAppTranslationsUsecase> {
+    self {
+      ImportAppTranslationsUsecase(repo: self.trslnRepo(), valueUsecase: self.trslnValueUsecase())
+    }
+  }
   
   var trslnGroupDetailUsecase: Factory<TranslationGroupDetailUsecase> {
     self {

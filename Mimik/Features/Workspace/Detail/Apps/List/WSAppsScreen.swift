@@ -94,7 +94,7 @@ struct WSAppsScreen: View {
         }
       } else {
         HStack {
-          HFlow(alignment: .firstTextBaseline, spacing: 16) {
+          HFlow(alignment: .top, spacing: 16) {
             ForEach(items, id: \.self) { item in
               AppView(data: item, onClick: onAppClicked)
             }

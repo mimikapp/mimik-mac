@@ -211,6 +211,18 @@ struct TrslnGroupDetailView: View {
             .padding(.bottom, 8)
         }
 
+        if parentGroups.isEmpty {
+          AppTranslationImportSection(
+            workspaceId: workspaceId,
+            apps: viewModel.workspaceApps.data ?? [],
+            languages: viewModel.activeLanguages,
+            defaultLang: viewModel.defaultLang,
+            onImported: reload
+          )
+          .padding(.horizontal, 16)
+          .padding(.bottom, 12)
+        }
+
         SectionHeaderView(title: "Groups", icon: "folder.fill", count: viewModel.childGroups.data?.count)
         GroupsSectionView(
           state: viewModel.childGroups,

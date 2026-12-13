@@ -301,4 +301,5 @@ struct AppDetailScreen: View {
       case .strings: return UTType(filenameExtension: "strings") ?? .plainText
     }
   }
+
 }

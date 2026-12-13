@@ -110,7 +110,7 @@ class ExportAppTranslationsUsecase {
     let entries: [(path: [String], value: String)] = includedKeys
       .compactMap { key -> (path: [String], value: String)? in
         guard let value = valueByKeyId[key.id], !value.isEmpty else { return nil }
-        let path = Self.groupPath(forGroupId: key.groupId, groupsById: groupsById) + [key.key]
+        let path = AppTranslationPathing.fullPath(for: key, groupsById: groupsById)
         return (path, value)
       }
       .sorted { $0.path.joined(separator: "_") < $1.path.joined(separator: "_") }
@@ -125,35 +125,10 @@ class ExportAppTranslationsUsecase {
     }
   }
 
-  /// Every workspace has exactly one hidden root group (parentGroupId ==
-  /// nil) that keys sit in directly when they aren't inside any
-  /// user-created group - it's never itself part of the exported path.
-  /// Walks up from a key's immediate group to the root, collecting every
-  /// other group's name along the way, then reverses to root-to-leaf order.
-  private static func groupPath(
-    forGroupId groupId: UUID?,
-    groupsById: [UUID: TranslationGroupDTO]
-  ) -> [String] {
-    var segments: [String] = []
-    var currentId = groupId
-
-    while let id = currentId, let group = groupsById[id] {
-      if group.parentGroupId == nil {
-        // This is the hidden root container itself - stop without
-        // including it.
-        break
-      }
-      segments.append(group.key)
-      currentId = group.parentGroupId
-    }
-
-    return segments.reversed()
-  }
-
   private static func renderXML(entries: [(path: [String], value: String)]) -> String {
     var lines = ["<?xml version=\"1.0\" encoding=\"utf-8\"?>", "<resources>"]
     for entry in entries {
-      let name = androidResourceName(from: entry.path)
+      let name = AppTranslationPathing.androidResourceName(from: entry.path)
       let value = escapeAndroidXML(entry.value)
       lines.append("    <string name=\"\(name)\">\(value)</string>")
     }
@@ -191,24 +166,6 @@ class ExportAppTranslationsUsecase {
     var child = root[head] as? [String: Any] ?? [:]
     insert(value, at: Array(path.dropFirst()), into: &child)
     root[head] = child
-  }
-
-  /// Android string resource names only allow letters, digits and
-  /// underscores, and can't start with a digit. A key's full group path -
-  /// e.g. ["settings", "profile", "title"] - is flattened into one such
-  /// name by sanitizing each segment and joining with underscores, since
-  /// strings.xml has no notion of nesting.
-  private static func androidResourceName(from path: [String]) -> String {
-    let sanitizedSegments = path.map { segment -> String in
-      String(segment.map { char -> Character in
-        (char.isLetter || char.isNumber || char == "_") ? char : "_"
-      })
-    }
-    var name = sanitizedSegments.joined(separator: "_")
-    if let first = name.first, first.isNumber {
-      name = "_" + name
-    }
-    return name
   }
 
   /// Apple's `.strings` tables have no nesting either, but unlike Android
