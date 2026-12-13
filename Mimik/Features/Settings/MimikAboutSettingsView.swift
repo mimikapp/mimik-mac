@@ -8,6 +8,7 @@ import SwiftUI
 
 struct MimikAboutSettingsView: View {
   @State private var checkState: ViewState<AppUpdateCheckResult> = .idle()
+  @State private var showReportIssueSheet = false
 
   private let updateChecker = GitHubUpdateCheckUsecase()
 
@@ -82,14 +83,27 @@ struct MimikAboutSettingsView: View {
         }
       }
 
+      Section("Feedback") {
+        Text("Bug reports open as GitHub issues with your Mimik version and macOS details attached.")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+
+        Button("Report an Issue…") {
+          showReportIssueSheet = true
+        }
+      }
+
       Section("Links") {
         Link("GitHub — mimikapp/mimik-mac", destination: MimikGitHubDistribution.repositoryURL)
         Link("Releases & DMG downloads", destination: MimikGitHubDistribution.releasesPageURL)
-        Link("Report an issue", destination: MimikGitHubDistribution.issuesURL)
+        Link("All issues on GitHub", destination: MimikGitHubDistribution.issuesURL)
         Link("License (GPL-3.0)", destination: MimikGitHubDistribution.licenseURL)
       }
     }
     .formStyle(.grouped)
+    .sheet(isPresented: $showReportIssueSheet) {
+      MimikReportIssueSheet()
+    }
     .frame(minWidth: 480, minHeight: 440)
     .padding()
   }

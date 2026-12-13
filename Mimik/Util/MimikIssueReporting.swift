@@ -1,0 +1,125 @@
+//
+//  MimikIssueReporting.swift
+//  Mimik
+//
+
+import AppKit
+import Foundation
+
+struct MimikCrashContext: Codable, Equatable, Sendable {
+  var occurredAt: Date
+  var summary: String
+  var exceptionName: String?
+  var reason: String?
+  var callStackLines: [String]?
+  var wasUncleanExit: Bool
+}
+
+enum MimikIssueReporting {
+  static let bugIssueTemplate = "bug_report.md"
+
+  static func newBugReportURL(
+    title: String,
+    userDescription: String,
+    crashContext: MimikCrashContext? = nil
+  ) -> URL? {
+    var components = URLComponents()
+    components.scheme = "https"
+    components.host = "github.com"
+    components.path = "/\(MimikGitHubDistribution.repository)/issues/new"
+    components.queryItems = [
+      URLQueryItem(name: "template", value: bugIssueTemplate),
+      URLQueryItem(name: "title", value: title),
+      URLQueryItem(name: "body", value: issueBody(userDescription: userDescription, crashContext: crashContext)),
+    ]
+    return components.url
+  }
+
+  static func openBugReport(
+    title: String = defaultTitle,
+    userDescription: String,
+    crashContext: MimikCrashContext? = nil
+  ) {
+    guard let url = newBugReportURL(
+      title: title,
+      userDescription: userDescription,
+      crashContext: crashContext
+    ) else {
+      return
+    }
+    NSWorkspace.shared.open(url)
+  }
+
+  static var defaultTitle: String {
+    "[Bug] "
+  }
+
+  static func issueBody(userDescription: String, crashContext: MimikCrashContext?) -> String {
+    var sections: [String] = []
+    let trimmed = userDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+    sections.append(
+      """
+      #### Describe the bug
+
+      \(trimmed.isEmpty ? "_Add what you were doing and what went wrong._" : trimmed)
+      """
+    )
+    sections.append(
+      """
+      #### Environment
+
+      \(standardDiagnosticsMarkdown())
+      """
+    )
+    if let crashContext {
+      sections.append(crashDetailMarkdown(crashContext))
+    }
+    return sections.joined(separator: "\n\n")
+  }
+
+  static func standardDiagnosticsMarkdown() -> String {
+    """
+    - Mimik version: `\(AppVersion.fullVersionString)`
+    - Bundle ID: `\(AppVersion.bundleIdentifier)`
+    - macOS: `\(AppVersion.macOSVersionString)`
+    - Locale: `\(Locale.current.identifier)`
+    """
+  }
+
+  private static func crashDetailMarkdown(_ context: MimikCrashContext) -> String {
+    var lines = [
+      "#### Crash / unexpected quit",
+      "",
+      "- When: `\(iso8601(context.occurredAt))`",
+      "- Summary: \(context.summary)",
+    ]
+    if let exceptionName = context.exceptionName {
+      lines.append("- Exception: `\(exceptionName)`")
+    }
+    if let reason = context.reason, !reason.isEmpty {
+      lines.append("- Reason: \(reason)")
+    }
+    if context.wasUncleanExit {
+      lines.append("- Previous session ended without a clean shutdown.")
+    }
+    if let stack = context.callStackLines, !stack.isEmpty {
+      lines.append("")
+      lines.append("<details>")
+      lines.append("<summary>Stack trace</summary>")
+      lines.append("")
+      lines.append("```")
+      lines.append(contentsOf: stack.prefix(40))
+      lines.append("```")
+      lines.append("</details>")
+    }
+    return lines.joined(separator: "\n")
+  }
+
+  private static func iso8601(_ date: Date) -> String {
+    ISO8601DateFormatter().string(from: date)
+  }
+}
+
+extension Notification.Name {
+  static let mimikOpenReportIssueSheet = Notification.Name("mimikOpenReportIssueSheet")
+}

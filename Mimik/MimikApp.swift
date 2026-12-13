@@ -20,9 +20,16 @@ struct MimikApp: App {
     Window("Mimik", id: "main") {
       AppNavigationView()
         .environmentObject(navRouter)
+        .mimikIssueReporting()
     }
     .commands {
       CommandGroup(replacing: .newItem) { }
+
+      CommandGroup(after: .help) {
+        Button("Report an Issue…") {
+          NotificationCenter.default.post(name: .mimikOpenReportIssueSheet, object: nil)
+        }
+      }
     }
 
     Settings {
