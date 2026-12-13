@@ -9,7 +9,6 @@
 /* Begin PBXBuildFile section */
 		8E246B9D2E95492F000CA3A3 /* Flow in Frameworks */ = {isa = PBXBuildFile; productRef = 8E246B9C2E95492F000CA3A3 /* Flow */; };
 		8E8BC0ED2EA7A13500816C0D /* SwiftProtobuf in Frameworks */ = {isa = PBXBuildFile; productRef = 8E8BC0EC2EA7A13500816C0D /* SwiftProtobuf */; };
-		8EB66A0F2DF6B71C00A9694E /* Factory in Frameworks */ = {isa = PBXBuildFile; productRef = 8EB66A0E2DF6B71C00A9694E /* Factory */; };
 		8EB66A112DF6B71C00A9694E /* FactoryKit in Frameworks */ = {isa = PBXBuildFile; productRef = 8EB66A102DF6B71C00A9694E /* FactoryKit */; };
 		8EB66A132DF6B71C00A9694E /* FactoryTesting in Frameworks */ = {isa = PBXBuildFile; productRef = 8EB66A122DF6B71C00A9694E /* FactoryTesting */; };
 /* End PBXBuildFile section */
@@ -61,7 +60,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				8EB66A112DF6B71C00A9694E /* FactoryKit in Frameworks */,
-				8EB66A0F2DF6B71C00A9694E /* Factory in Frameworks */,
 				8E246B9D2E95492F000CA3A3 /* Flow in Frameworks */,
 				8E8BC0ED2EA7A13500816C0D /* SwiftProtobuf in Frameworks */,
 			);
@@ -133,7 +131,6 @@
 			);
 			name = Mimik;
 			packageProductDependencies = (
-				8EB66A0E2DF6B71C00A9694E /* Factory */,
 				8EB66A102DF6B71C00A9694E /* FactoryKit */,
 				8E246B9C2E95492F000CA3A3 /* Flow */,
 				8E8BC0EC2EA7A13500816C0D /* SwiftProtobuf */,
@@ -656,7 +653,7 @@
 			repositoryURL = "https://github.com/tevelee/SwiftUI-Flow";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 3.1.1;
+				minimumVersion = 3.5.5;
 			};
 		};
 		8E8BC0EB2EA7A13500816C0D /* XCRemoteSwiftPackageReference "swift-protobuf" */ = {
@@ -664,7 +661,7 @@
 			repositoryURL = "https://github.com/apple/swift-protobuf.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.32.0;
+				minimumVersion = 1.42.1;
 			};
 		};
 		8EB66A0D2DF6B71C00A9694E /* XCRemoteSwiftPackageReference "Factory" */ = {
@@ -672,7 +669,7 @@
 			repositoryURL = "https://github.com/hmlongco/Factory";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 2.5.3;
+				minimumVersion = 3.6.1;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -687,11 +684,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 8E8BC0EB2EA7A13500816C0D /* XCRemoteSwiftPackageReference "swift-protobuf" */;
 			productName = SwiftProtobuf;
-		};
-		8EB66A0E2DF6B71C00A9694E /* Factory */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 8EB66A0D2DF6B71C00A9694E /* XCRemoteSwiftPackageReference "Factory" */;
-			productName = Factory;
 		};
 		8EB66A102DF6B71C00A9694E /* FactoryKit */ = {
 			isa = XCSwiftPackageProductDependency;

@@ -16,7 +16,7 @@ Not sure where to start? Open a **[help wanted](https://github.com/fayaz07/mimik
 
 ## Dev setup
 
-1. **Requirements:** macOS, Xcode 16+ (see CI), Git.
+1. **Requirements:** macOS, Xcode 26+ (see CI), Git.
 2. Clone and open `Mimik.xcodeproj`.
 3. Build & run the **Mimik** scheme.
 4. Optional: [Ollama](https://ollama.com) for local AI translate (`Mimik → Settings → Translation AI`).

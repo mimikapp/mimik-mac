@@ -4,7 +4,7 @@
 
 <h1 align="center">Mimik</h1>
 
-<p align="center"><strong>Open-source macOS translation workspace</strong><br/>Change once, reflect everywhere.</p>
+<p align="center"><strong>Open-source native Mac workspace for app strings</strong><br/>Export to every platform, sync with Git, optional local Ollama—not a hosted AI CMS.</p>
 
 <p align="center">
   <a href="#screenshots">Screenshots</a> ·
@@ -121,7 +121,7 @@ cd mimik
 open Mimik.xcodeproj
 ```
 
-Run the **Mimik** scheme (macOS). Requires **Xcode 16+** ([CI](.github/workflows/build.yaml)).
+Run the **Mimik** scheme (macOS). Requires **Xcode 26+** ([CI](.github/workflows/build.yaml)).
 
 **Pre-beta DMG (no Xcode):** push a tag like `pre-beta-0.1.0` on `main` to publish a [GitHub Release](https://github.com/fayaz07/mimik/releases). Download the latest pre-beta build:
 

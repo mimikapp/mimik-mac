@@ -6,7 +6,7 @@
 //
 
 import SwiftUI
-import Factory
+import FactoryKit
 
 struct WSDashboardScreen: View {
   let data: WorkspaceDTO

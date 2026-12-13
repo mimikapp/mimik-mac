@@ -6,7 +6,7 @@
 //
 
 import SwiftUI
-import Factory
+import FactoryKit
 
 /// Normally a dashed "ghost" card; tapping it (or driving `isEditing` true
 /// from the header's "+ Add Group" button) morphs it in place into a small

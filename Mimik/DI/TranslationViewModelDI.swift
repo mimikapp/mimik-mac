@@ -5,7 +5,7 @@
 //  Created by Fayaz Mohammad on 05/05/26.
 //
 
-import Factory
+import FactoryKit
 
 extension Container {
   var trslnGroupDetailViewModel: Factory<TrslnGroupDetailViewModel> {

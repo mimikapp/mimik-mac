@@ -4,7 +4,7 @@
 //
 //  Created by Fayaz Mohammad on 27/11/25.
 //
-import Factory
+import FactoryKit
 
 extension Container {
   var trslnKeyLocalSource: Factory<WSTranslationKeyLocalDataSource> {

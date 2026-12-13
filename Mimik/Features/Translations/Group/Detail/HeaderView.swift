@@ -5,7 +5,7 @@
 //  Created by Fayaz Mohammad on 03/09/26.
 //
 import SwiftUI
-import Factory
+import FactoryKit
 import Flow
 
 struct GroupBreadcrumb : View {

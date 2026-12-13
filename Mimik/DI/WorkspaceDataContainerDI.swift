@@ -5,7 +5,7 @@
 //  Created by Fayaz Mohammad on 24/11/25.
 //
 
-import Factory
+import FactoryKit
 import CoreData
 
 extension Container {

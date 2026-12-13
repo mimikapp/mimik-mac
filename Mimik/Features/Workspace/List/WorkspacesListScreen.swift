@@ -7,7 +7,7 @@
 
 import SwiftUI
 import CoreData
-import Factory
+import FactoryKit
 
 struct WorkspacesListScreen: View {
    

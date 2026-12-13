@@ -6,7 +6,7 @@
 //
 
 import SwiftUI
-import Factory
+import FactoryKit
 
 struct CreateWorkspaceScreen: View {
   @EnvironmentObject private var router: AppNavigationRouter

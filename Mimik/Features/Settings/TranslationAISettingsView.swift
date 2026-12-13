@@ -4,7 +4,7 @@
 //
 
 import SwiftUI
-import Factory
+import FactoryKit
 
 struct TranslationAISettingsView: View {
   @State private var viewModel = TranslationAISettingsViewModel(

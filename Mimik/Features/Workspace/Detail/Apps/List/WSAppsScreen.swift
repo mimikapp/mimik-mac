@@ -8,7 +8,7 @@
 import SwiftUI
 import CoreData
 import Flow
-import Factory
+import FactoryKit
 
 struct WSAppsScreen: View {
   @EnvironmentObject private var router: AppNavigationRouter

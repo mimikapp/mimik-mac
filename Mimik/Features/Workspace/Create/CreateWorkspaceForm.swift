@@ -6,7 +6,7 @@
 //
 
 import SwiftUI
-import Factory
+import FactoryKit
 
 struct CreateWorkspaceForm: View {
   @Injected(\.createWorkspaceViewModel)

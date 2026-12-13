@@ -7,7 +7,7 @@
 
 import SwiftUI
 import CoreData
-import Factory
+import FactoryKit
 
 struct WorkspaceDetailScreen: View {
   var id: UUID

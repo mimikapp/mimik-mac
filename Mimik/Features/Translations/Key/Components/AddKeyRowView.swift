@@ -6,7 +6,7 @@
 //
 
 import SwiftUI
-import Factory
+import FactoryKit
 
 /// AddKeyRowView - the row-shaped sibling of AddGroupCardView. Idle, it's a
 /// dashed "+ Add Key" row at the bottom of the keys list; tapping it (or

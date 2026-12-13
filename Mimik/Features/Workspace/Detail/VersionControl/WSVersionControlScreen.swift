@@ -5,7 +5,7 @@
 
 import SwiftUI
 import AppKit
-import Factory
+import FactoryKit
 import Flow
 
 struct WSVersionControlScreen: View {
