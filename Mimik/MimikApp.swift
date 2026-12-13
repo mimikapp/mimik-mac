@@ -26,7 +26,18 @@ struct MimikApp: App {
     }
 
     Settings {
-      TranslationAISettingsView()
+      TabView {
+        TranslationAISettingsView()
+          .tabItem {
+            Label("Translation AI", systemImage: "sparkles")
+          }
+
+        MimikAboutSettingsView()
+          .tabItem {
+            Label("About", systemImage: "info.circle")
+          }
+      }
+      .frame(minWidth: 500, minHeight: 420)
     }
   }
 }
