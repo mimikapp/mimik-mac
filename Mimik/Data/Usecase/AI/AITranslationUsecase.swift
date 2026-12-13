@@ -39,7 +39,7 @@ final class AITranslationUsecase {
   }
 
   func listAvailableModels() async throws -> [String] {
-    try ensureConfigured()
+    try ensureCanListModels()
     return try await client.listModels()
   }
 
@@ -168,6 +168,15 @@ final class AITranslationUsecase {
 
     func name(for code: String) -> String {
       activeLangs.first(where: { $0.code == code })?.name ?? code
+    }
+  }
+
+  private func ensureCanListModels() throws {
+    guard MimikTranslationAIPreferences.isEnabled else {
+      throw TranslationAIError.notConfigured
+    }
+    guard MimikTranslationAIPreferences.canListModels else {
+      throw TranslationAIError.notConfigured
     }
   }
 

@@ -152,11 +152,30 @@ enum MimikTranslationAIPreferences {
     set { UserDefaults.standard.set(newValue, forKey: geminiModelKey) }
   }
 
+  /// Enough to call provider list-models APIs from Settings (model name not required yet).
+  static var canListModels: Bool {
+    guard isEnabled else { return false }
+    switch provider {
+    case .ollama:
+      return normalizedOllamaBaseURL() != nil
+    case .openAI:
+      return hasAPIKey(account: "openai.apiKey")
+    case .anthropic:
+      return hasAPIKey(account: "anthropic.apiKey")
+    case .cursor:
+      return hasAPIKey(account: "cursor.apiKey") && normalizedCursorBaseURL() != nil
+        && (!cursorHostRequiresAllowlistOptIn() || cursorAllowsCustomAPIHost)
+    case .gemini:
+      return hasAPIKey(account: "gemini.apiKey")
+    }
+  }
+
   static var isConfigured: Bool {
     guard isEnabled else { return false }
     switch provider {
     case .ollama:
-      return !ollamaModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      return normalizedOllamaBaseURL() != nil
+        && !ollamaModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     case .openAI:
       return hasAPIKey(account: "openai.apiKey")
         && !openAIModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -181,23 +200,33 @@ enum MimikTranslationAIPreferences {
   }
 
   static func normalizedOllamaBaseURL() -> URL? {
-    normalizedHTTPBaseURL(ollamaBaseURL)
+    normalizedHTTPBaseURL(ollamaBaseURL, defaultScheme: "http")
   }
 
   static func normalizedOpenAIBaseURL() -> URL? {
-    normalizedHTTPBaseURL(defaultOpenAIBaseURL)
+    normalizedHTTPBaseURL(defaultOpenAIBaseURL, defaultScheme: "https")
   }
 
   static func normalizedCursorBaseURL() -> URL? {
-    normalizedHTTPBaseURL(cursorBaseURL)
+    normalizedHTTPBaseURL(cursorBaseURL, defaultScheme: "https")
   }
 
-  private static func normalizedHTTPBaseURL(_ raw: String) -> URL? {
+  private static func cursorHostRequiresAllowlistOptIn() -> Bool {
+    guard let url = normalizedHTTPBaseURL(cursorBaseURL, defaultScheme: "https") else {
+      return false
+    }
+    return !TranslationAIOutboundURLPolicy.isKnownCursorHost(url)
+  }
+
+  private static func normalizedHTTPBaseURL(
+    _ raw: String,
+    defaultScheme: String = "https"
+  ) -> URL? {
     let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
     var withScheme = trimmed
     if !withScheme.contains("://") {
-      withScheme = "https://\(withScheme)"
+      withScheme = "\(defaultScheme)://\(withScheme)"
     }
     guard var components = URLComponents(string: withScheme) else { return nil }
     if components.host == nil { return nil }

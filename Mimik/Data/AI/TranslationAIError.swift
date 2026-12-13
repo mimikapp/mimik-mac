@@ -15,10 +15,58 @@ enum TranslationAIError: LocalizedError {
   case decodingFailed(String)
   case blockedOutboundURL(String, host: String?)
 
+  private static func notConfiguredMessage() -> String {
+    let prefs = MimikTranslationAIPreferences.self
+    guard prefs.isEnabled else {
+      return "Turn on Translation AI above, then finish provider setup."
+    }
+    switch prefs.provider {
+    case .ollama:
+      if prefs.normalizedOllamaBaseURL() == nil {
+        return "Enter a valid Ollama base URL (for example http://127.0.0.1:11434)."
+      }
+      if prefs.ollamaModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        return "Choose a model (Load models or type a model name), then try Test connection."
+      }
+    case .openAI:
+      if !prefs.hasAPIKey(account: "openai.apiKey") {
+        return "Add your OpenAI API key, then load or enter a model."
+      }
+      if prefs.openAIModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        return "Choose a model, then try Test connection."
+      }
+    case .anthropic:
+      if !prefs.hasAPIKey(account: "anthropic.apiKey") {
+        return "Add your Anthropic API key and model ID."
+      }
+      if prefs.anthropicModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        return "Enter a Claude model ID, then try Test connection."
+      }
+    case .cursor:
+      if !prefs.hasAPIKey(account: "cursor.apiKey") {
+        return "Add your Cursor API key."
+      }
+      if prefs.normalizedCursorBaseURL() == nil {
+        return "Enter a valid HTTPS API base URL."
+      }
+      if prefs.cursorModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        return "Enter a model ID, then try Test connection."
+      }
+    case .gemini:
+      if !prefs.hasAPIKey(account: "gemini.apiKey") {
+        return "Add your Gemini API key, then load or enter a model."
+      }
+      if prefs.geminiModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        return "Choose a model, then try Test connection."
+      }
+    }
+    return "Finish provider setup in Translation AI Settings."
+  }
+
   var errorDescription: String? {
     switch self {
     case .notConfigured:
-      return "Turn on Translation AI in Mimik Settings and finish provider setup."
+      return Self.notConfiguredMessage()
     case .emptySourceText:
       return "Add a default-language translation first, then run AI translate."
     case .emptyModelResponse:
