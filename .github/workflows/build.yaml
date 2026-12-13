@@ -52,6 +52,15 @@ jobs:
           </plist>
           EOF
 
+      - name: Run macOS tests
+        run: |
+          xcodebuild \
+            -scheme "Mimik" \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            test
+
       - name: Build macOS App
         run: |
           xcodebuild \
