@@ -42,7 +42,7 @@ final class MimikSessionCrashMonitor: @unchecked Sendable {
     }
   }
 
-  /// Call when the user reaches the main app (after terms). Defers “unclean quit” detection until then.
+  /// Call when the user reaches the main app (after terms).
   func activateMainUISessionIfNeeded() {
     lock.lock()
     if mainUISessionStarted {
@@ -54,7 +54,19 @@ final class MimikSessionCrashMonitor: @unchecked Sendable {
 
     try? fileManager.createDirectory(at: storageDirectory, withIntermediateDirectories: true)
 
-    let pending = loadPendingCrash() ?? uncleanExitContextIfNeeded()
+    removeStaleActiveSessionMarker()
+
+    let pending: MimikCrashContext?
+    if MimikRuntimeEnvironment.shouldSuppressAutomaticCrashPrompts {
+      clearPendingCrashReport()
+      pending = nil
+    } else if let saved = loadPendingCrash(), saved.isReportable {
+      pending = saved
+    } else {
+      clearPendingCrashReport()
+      pending = nil
+    }
+
     lock.lock()
     pendingPromptContext = pending
     lock.unlock()
@@ -64,7 +76,10 @@ final class MimikSessionCrashMonitor: @unchecked Sendable {
   func consumePromptContext() -> MimikCrashContext? {
     lock.lock()
     defer { lock.unlock() }
-    let value = pendingPromptContext
+    guard let value = pendingPromptContext, value.isReportable else {
+      pendingPromptContext = nil
+      return nil
+    }
     pendingPromptContext = nil
     return value
   }
@@ -83,22 +98,10 @@ final class MimikSessionCrashMonitor: @unchecked Sendable {
 
   // MARK: - Internal
 
-  private func uncleanExitContextIfNeeded() -> MimikCrashContext? {
-    guard fileManager.fileExists(atPath: activeSessionURL.path) else {
-      return nil
-    }
-    guard let previous = loadActiveSession(), previous.mainUIActive else {
-      try? fileManager.removeItem(at: activeSessionURL)
-      return nil
-    }
-    return MimikCrashContext(
-      occurredAt: previous.startedAt,
-      summary: "Mimik did not shut down cleanly last time.",
-      exceptionName: nil,
-      reason: nil,
-      callStackLines: nil,
-      wasUncleanExit: true
-    )
+  /// Previous run left a session marker (debugger stop, force quit, etc.) — discard quietly.
+  private func removeStaleActiveSessionMarker() {
+    guard fileManager.fileExists(atPath: activeSessionURL.path) else { return }
+    try? fileManager.removeItem(at: activeSessionURL)
   }
 
   private func recordUncaughtException(_ exception: NSException) {
@@ -114,6 +117,7 @@ final class MimikSessionCrashMonitor: @unchecked Sendable {
   }
 
   private func persistPendingCrash(_ context: MimikCrashContext) {
+    guard context.isReportable else { return }
     lock.lock()
     defer { lock.unlock() }
     try? fileManager.createDirectory(at: storageDirectory, withIntermediateDirectories: true)
@@ -135,13 +139,7 @@ final class MimikSessionCrashMonitor: @unchecked Sendable {
   private struct ActiveSession: Codable {
     let pid: Int32
     let startedAt: Date
-    /// Only unclean exits count after the user passed terms and used the main UI.
     var mainUIActive: Bool = false
-  }
-
-  private func loadActiveSession() -> ActiveSession? {
-    guard let data = try? Data(contentsOf: activeSessionURL) else { return nil }
-    return try? JSONDecoder().decode(ActiveSession.self, from: data)
   }
 
   private func writeActiveSessionMarker(mainUIActive: Bool) {

@@ -21,7 +21,51 @@ final class MimikIssueReportingTests: XCTestCase {
     XCTAssertTrue(query.contains("Steps+here") || query.contains("Steps%20here"))
   }
 
-  func testUncleanExitDetectedAfterMainUISession() throws {
+  func testUncleanExitAloneIsNotReportable() {
+    let context = MimikCrashContext(
+      occurredAt: Date(),
+      summary: "Mimik did not shut down cleanly last time.",
+      exceptionName: nil,
+      reason: nil,
+      callStackLines: nil,
+      wasUncleanExit: true
+    )
+    XCTAssertFalse(context.isReportable)
+  }
+
+  func testExceptionCrashIsReportable() throws {
+    let context = MimikCrashContext(
+      occurredAt: Date(),
+      summary: "Uncaught exception: Test",
+      exceptionName: "NSException",
+      reason: "boom",
+      callStackLines: ["0 Mimik"],
+      wasUncleanExit: true
+    )
+    XCTAssertTrue(context.isReportable)
+
+    let folder = FileManager.default.temporaryDirectory
+      .appendingPathComponent("MimikCrashTests-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let pendingURL = folder.appendingPathComponent("pending-crash.json")
+    let data = try JSONEncoder().encode(context)
+    try data.write(to: pendingURL)
+
+    let monitor = MimikSessionCrashMonitor(fileManager: .default, storageDirectory: folder)
+    monitor.activateMainUISessionIfNeeded()
+
+    #if DEBUG
+    XCTAssertNil(monitor.consumePromptContext())
+    #else
+    let prompt = monitor.consumePromptContext()
+    XCTAssertNotNil(prompt)
+    XCTAssertEqual(prompt?.exceptionName, "NSException")
+    #endif
+
+    try? FileManager.default.removeItem(at: folder)
+  }
+
+  func testStaleSessionMarkerDoesNotPrompt() throws {
     let folder = FileManager.default.temporaryDirectory
       .appendingPathComponent("MimikCrashTests-\(UUID().uuidString)", isDirectory: true)
     let monitor = MimikSessionCrashMonitor(fileManager: .default, storageDirectory: folder)
@@ -29,9 +73,7 @@ final class MimikIssueReportingTests: XCTestCase {
     monitor.activateMainUISessionIfNeeded()
     monitor.activateMainUISessionIfNeeded()
 
-    let prompt = monitor.consumePromptContext()
-    XCTAssertNotNil(prompt)
-    XCTAssertTrue(prompt?.wasUncleanExit == true)
+    XCTAssertNil(monitor.consumePromptContext())
 
     try? FileManager.default.removeItem(at: folder)
   }

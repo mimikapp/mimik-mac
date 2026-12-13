@@ -21,33 +21,32 @@ struct MimikIssueReportingModifiers: ViewModifier {
         reportCrashContext = nil
         showReportSheet = true
       }
-      .alert("Mimik quit unexpectedly", isPresented: $showCrashAlert) {
+      .alert("Mimik crashed last session", isPresented: $showCrashAlert) {
         Button("Report on GitHub") {
-          if let pendingCrashContext {
+          if let pendingCrashContext, pendingCrashContext.isReportable {
             MimikIssueReporting.openBugReport(
-              title: "[Bug] Unexpected quit",
+              title: "[Bug] Crash",
               userDescription: """
-              Mimik did not exit normally during my last session.
+              Mimik crashed during my last session.
 
               What I was doing:
               """,
               crashContext: pendingCrashContext
             )
-            MimikSessionCrashMonitor.shared.clearPendingCrashReport()
           }
+          MimikSessionCrashMonitor.shared.clearPendingCrashReport()
           pendingCrashContext = nil
-        }
-        Button("Tell me more…") {
-          reportCrashContext = pendingCrashContext
-          pendingCrashContext = nil
-          showReportSheet = true
         }
         Button("Not Now", role: .cancel) {
           MimikSessionCrashMonitor.shared.clearPendingCrashReport()
           pendingCrashContext = nil
         }
       } message: {
-        Text("Would you like to open a bug report on GitHub? Version and crash details can be included automatically.")
+        if let pendingCrashContext, pendingCrashContext.isReportable {
+          Text(pendingCrashContext.summary)
+        } else {
+          Text("")
+        }
       }
       .onAppear {
         MimikSessionCrashMonitor.shared.activateMainUISessionIfNeeded()
@@ -57,10 +56,11 @@ struct MimikIssueReportingModifiers: ViewModifier {
 
   private func presentCrashPromptIfNeeded() {
     guard pendingCrashContext == nil, !showCrashAlert else { return }
-    if let crash = MimikSessionCrashMonitor.shared.consumePromptContext() {
-      pendingCrashContext = crash
-      showCrashAlert = true
-    }
+    guard let crash = MimikSessionCrashMonitor.shared.consumePromptContext(),
+          crash.isReportable
+    else { return }
+    pendingCrashContext = crash
+    showCrashAlert = true
   }
 }
 

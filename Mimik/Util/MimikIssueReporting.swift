@@ -13,6 +13,20 @@ struct MimikCrashContext: Codable, Equatable, Sendable {
   var reason: String?
   var callStackLines: [String]?
   var wasUncleanExit: Bool
+
+  /// True when a GitHub prefill would add more than generic “unclean quit” text.
+  var isReportable: Bool {
+    if let exceptionName, !exceptionName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      return true
+    }
+    if let reason, !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      return true
+    }
+    if let callStackLines, callStackLines.contains(where: { !$0.isEmpty }) {
+      return true
+    }
+    return false
+  }
 }
 
 enum MimikIssueReporting {
