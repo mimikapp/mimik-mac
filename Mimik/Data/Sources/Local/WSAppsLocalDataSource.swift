@@ -23,14 +23,12 @@ final class WSAppsLocalDataSource {
   }
   
   func fetchById(id: UUID) async throws -> AppEntity? {
-    let results = try context.fetch(_fetchOneByIdRequest(id: id))
-    return results.first
+    return try await context.perform { [context] in try context.fetch(self._fetchOneByIdRequest(id: id)).first }
   }
 
   func fetchAll() async throws -> [AppEntity] {
     let request: NSFetchRequest<AppEntity> = AppEntity.fetchRequest()
-    let results = try context.fetch(request)
-    return results
+    return try await context.perform { [context] in try context.fetch(request) }
   }
   
   func fetchByWorkspaceId(workspaceId: UUID) async throws -> [AppEntity] {
@@ -39,8 +37,7 @@ final class WSAppsLocalDataSource {
       format: "workspaceId == %@",
       workspaceId as CVarArg,
     )
-    let results = try context.fetch(request)
-    return results
+    return try await context.perform { [context] in try context.fetch(request) }
   }
   
   func findByName(
@@ -55,7 +52,7 @@ final class WSAppsLocalDataSource {
       workspaceId as CVarArg,
       appPlatformId as CVarArg
     )
-    return try context.fetch(request)
+    return try await context.perform { [context] in try context.fetch(request) }
   }
   
   func create(
@@ -63,26 +60,14 @@ final class WSAppsLocalDataSource {
     workspaceId: UUID,
     appPlatformId: String
   ) async throws -> WSAppDTO {
-    let doc = AppEntity(context: context)
-    doc.id = UUID()
-    doc.name = name
-    doc.desc = description ?? ""
-    doc.appPlatformId = appPlatformId
-    doc.workspaceId = workspaceId
-    doc.createdAt = Date()
-    doc.updatedAt = Date()
-    doc.lastAccessed = Date()
-    
-    try await context.perform { [weak context] in
-      if context?.hasChanges == true {
-        do {
-          try context?.save()
-        } catch {
-          throw error
-        }
-      }
+    return try await context.perform { [context] in
+      let doc = AppEntity(context: context)
+      doc.id = UUID(); doc.name = name; doc.desc = description ?? ""
+      doc.appPlatformId = appPlatformId; doc.workspaceId = workspaceId
+      doc.createdAt = Date(); doc.updatedAt = Date(); doc.lastAccessed = Date()
+      try context.save()
+      return doc.toDTO()
     }
-    return doc.toDTO()
   }
 
   func delete(id: UUID) async throws {

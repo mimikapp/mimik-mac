@@ -23,15 +23,16 @@ class WSTranslationValueLocalDataSource {
   }
   
   func fetchById(id: UUID) async throws -> TranslationValueEntity? {
-    let results = try context.fetch(_fetchOneByIdRequest(id: id))
-    return results.first
+    try await context.perform { [context] in
+      try context.fetch(self._fetchOneByIdRequest(id: id)).first
+    }
   }
   
   func fetchByKeyIds(_ keyIds: [UUID]) async throws -> [TranslationValueEntity] {
     guard !keyIds.isEmpty else { return [] }
     let request: NSFetchRequest<TranslationValueEntity> = TranslationValueEntity.fetchRequest()
     request.predicate = NSPredicate(format: "keyId IN %@", keyIds as CVarArg)
-    return try context.fetch(request)
+    return try await context.perform { [context] in try context.fetch(request) }
   }
 
   /// `appId: nil` finds the shared default row; a specific app's id finds
@@ -57,7 +58,7 @@ class WSTranslationValueLocalDataSource {
     let request: NSFetchRequest<TranslationValueEntity> = TranslationValueEntity.fetchRequest()
     request.predicate = _keyLangAppPredicate(keyId: keyId, lang: lang, appId: appId)
     request.fetchLimit = 1
-    return try context.fetch(request)
+    return try await context.perform { [context] in try context.fetch(request) }
   }
 
   /// Creates the value row for (keyId, lang, appId) if it doesn't exist yet,
@@ -71,12 +72,12 @@ class WSTranslationValueLocalDataSource {
     translatedBy: String,
     appId: UUID? = nil
   ) async throws -> TranslationValueDTO {
-    let existing = try await findByKeyAndLang(keyId: keyId, lang: lang, appId: appId)
-
     var result: TranslationValueDTO!
 
     try await context.perform { [weak context] in
-      let doc = existing.first ?? TranslationValueEntity(context: context!)
+      guard let context else { return }
+      let existing = try context.fetch(self._fetchOneByIdRequest(keyId: keyId, lang: lang, appId: appId))
+      let doc = existing.first ?? TranslationValueEntity(context: context)
       if existing.isEmpty {
         doc.id = UUID()
         doc.keyId = keyId
@@ -90,17 +91,20 @@ class WSTranslationValueLocalDataSource {
       doc.translatedBy = translatedBy
       doc.updatedAt = Date()
 
-      if context?.hasChanges == true {
-        do {
-          try context?.save()
-        } catch {
-          throw error
-        }
+      if context.hasChanges {
+        try context.save()
       }
       result = doc.toDTO()
     }
 
     return result
+  }
+
+  private func _fetchOneByIdRequest(keyId: UUID, lang: String, appId: UUID?) -> NSFetchRequest<TranslationValueEntity> {
+    let request: NSFetchRequest<TranslationValueEntity> = TranslationValueEntity.fetchRequest()
+    request.predicate = _keyLangAppPredicate(keyId: keyId, lang: lang, appId: appId)
+    request.fetchLimit = 1
+    return request
   }
 
   /// Removes a per-app override, reverting that app back to the shared

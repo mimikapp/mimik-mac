@@ -23,21 +23,21 @@ class WSTranslationKeyLocalDataSource {
   }
   
   func fetchById(id: UUID) async throws -> TranslationKeyEntity? {
-    let results = try context.fetch(_fetchOneByIdRequest(id: id))
-    return results.first
+    return try await context.perform { [context] in
+      try context.fetch(self._fetchOneByIdRequest(id: id)).first
+    }
   }
   
   func fetchByWorkspaceId(workspaceId: UUID) async throws -> [TranslationKeyEntity] {
     let request: NSFetchRequest<TranslationKeyEntity> = TranslationKeyEntity.fetchRequest()
     request.predicate = NSPredicate(format: "workspaceId == %@", workspaceId as CVarArg)
-    let results = try context.fetch(request)
-    return results
+    return try await context.perform { [context] in try context.fetch(request) }
   }
   
   func findByKey(key: String, workspaceId: UUID) async throws -> [TranslationKeyEntity] {
     let request: NSFetchRequest<TranslationKeyEntity> = TranslationKeyEntity.fetchRequest()
     request.predicate = NSPredicate(format: "key == %@ and workspaceId == %@", key as CVarArg, workspaceId as CVarArg)
-    return try context.fetch(request)
+    return try await context.perform { [context] in try context.fetch(request) }
   }
 
   func findByKey(key: String, workspaceId: UUID, groupId: UUID) async throws -> [TranslationKeyEntity] {
@@ -48,7 +48,7 @@ class WSTranslationKeyLocalDataSource {
       workspaceId as CVarArg,
       groupId as CVarArg
     )
-    return try context.fetch(request)
+    return try await context.perform { [context] in try context.fetch(request) }
   }
 
   func fetchByGroupId(groupId: UUID) async throws -> [TranslationKeyEntity] {
@@ -57,7 +57,7 @@ class WSTranslationKeyLocalDataSource {
     request.sortDescriptors = [
       NSSortDescriptor(key: "createdAt", ascending: true)
     ]
-    return try context.fetch(request)
+    return try await context.perform { [context] in try context.fetch(request) }
   }
 
   func create(
@@ -66,26 +66,13 @@ class WSTranslationKeyLocalDataSource {
     groupId: UUID,
     excludedApps: [UUID]
   ) async throws -> TranslationKeyDTO {
-    let doc = TranslationKeyEntity(context: context)
-    doc.id = UUID()
-    doc.key = key
-    doc.workspaceId = workspaceId
-    doc.groupId = groupId
-    doc.author = "{}"
-    doc.createdAt = Date()
-    doc.updatedAt = Date()
-    doc.excludedAppsArray = excludedApps
-
-    try await context.perform { [weak context] in
-      if context?.hasChanges == true {
-        do {
-          try context?.save()
-        } catch {
-          throw error
-        }
-      }
+    return try await context.perform { [context] in
+      let doc = TranslationKeyEntity(context: context)
+      doc.id = UUID(); doc.key = key; doc.workspaceId = workspaceId; doc.groupId = groupId
+      doc.author = "{}"; doc.createdAt = Date(); doc.updatedAt = Date(); doc.excludedAppsArray = excludedApps
+      try context.save()
+      return doc.toDTO()
     }
-    return doc.toDTO()
   }
 
   func delete(id: UUID) async throws {

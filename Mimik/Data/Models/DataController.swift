@@ -22,6 +22,16 @@ class DataController : ObservableObject {
   }
   
   var viewContext: NSManagedObjectContext {
-    container.viewContext
+    let context = container.viewContext
+    context.automaticallyMergesChangesFromParent = true
+    context.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
+    return context
+  }
+
+  func makeBackgroundContext() -> NSManagedObjectContext {
+    let context = container.newBackgroundContext()
+    context.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
+    context.undoManager = nil
+    return context
   }
 }

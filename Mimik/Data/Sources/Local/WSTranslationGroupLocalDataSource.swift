@@ -28,8 +28,7 @@ class WSTranslationGroupLocalDataSource {
     request.sortDescriptors = [
       NSSortDescriptor(key: "createdAt", ascending: true)
     ]
-    let results = try context.fetch(request)
-    return results
+    return try await context.perform { [context] in try context.fetch(request) }
   }
   
   func fetchByParentId(id: UUID) async throws -> [TranslationGroupEntity] {
@@ -38,13 +37,11 @@ class WSTranslationGroupLocalDataSource {
     request.sortDescriptors = [
       NSSortDescriptor(key: "createdAt", ascending: true)
     ]
-    let results = try context.fetch(request)
-    return results
+    return try await context.perform { [context] in try context.fetch(request) }
   }
   
   func fetchById(id: UUID) async throws -> TranslationGroupEntity? {
-    let results = try context.fetch(_fetchOneByIdRequest(id: id))
-    return results.first
+    return try await context.perform { [context] in try context.fetch(self._fetchOneByIdRequest(id: id)).first }
   }
   
   func fetchByWorkspaceId(workspaceId: UUID) async throws -> [TranslationGroupEntity] {
@@ -53,8 +50,7 @@ class WSTranslationGroupLocalDataSource {
     request.sortDescriptors = [
         NSSortDescriptor(key: "createdAt", ascending: true)
     ]
-    let results = try context.fetch(request)
-    return results
+    return try await context.perform { [context] in try context.fetch(request) }
   }
   
   func findByKey(
@@ -68,7 +64,7 @@ class WSTranslationGroupLocalDataSource {
     } else {
       request.predicate = NSPredicate(format: "key == %@ and workspaceId == %@", key as CVarArg, workspaceId as CVarArg)
     }
-    return try context.fetch(request)
+    return try await context.perform { [context] in try context.fetch(request) }
   }
   
   func create(

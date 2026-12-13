@@ -23,14 +23,12 @@ final class WSLanguagesLocalDataSource {
   }
   
   func fetchById(id: UUID) async throws -> WorkspaceLangEntity? {
-    let results = try context.fetch(_fetchOneByIdRequest(id: id))
-    return results.first
+    return try await context.perform { [context] in try context.fetch(self._fetchOneByIdRequest(id: id)).first }
   }
 
   func fetchAll() async throws -> [WorkspaceLangEntity] {
     let request: NSFetchRequest<WorkspaceLangEntity> = WorkspaceLangEntity.fetchRequest()
-    let results = try context.fetch(request)
-    return results
+    return try await context.perform { [context] in try context.fetch(request) }
   }
   
   func fetchByWorkspaceId(workspaceId: UUID) async throws -> [WorkspaceLangEntity] {
@@ -39,8 +37,7 @@ final class WSLanguagesLocalDataSource {
       format: "workspaceId == %@",
       workspaceId as CVarArg,
     )
-    let results = try context.fetch(request)
-    return results
+    return try await context.perform { [context] in try context.fetch(request) }
   }
   
   func findByCode(
@@ -53,7 +50,7 @@ final class WSLanguagesLocalDataSource {
       code as CVarArg,
       workspaceId as CVarArg
     )
-    return try context.fetch(request)
+    return try await context.perform { [context] in try context.fetch(request) }
   }
   
   func create(
