@@ -18,7 +18,6 @@ struct AppTranslationImportSection: View {
 
   @Injected(\.importAppTranslationsUsecase) private var importUsecase: ImportAppTranslationsUsecase
 
-  @State private var selectedAppId: UUID?
   @State private var selectedLang: String = ""
   @State private var selectedFormat: TranslationExportFormat = .json
 
@@ -29,16 +28,6 @@ struct AppTranslationImportSection: View {
   @State private var isApplyingImport = false
   @State private var showImportedToast = false
 
-  private var selectedApp: WSAppDTO? {
-    guard let selectedAppId else { return nil }
-    return apps.first { $0.id == selectedAppId }
-  }
-
-  private var availableFormats: [TranslationExportFormat] {
-    guard let app = selectedApp else { return [.json] }
-    return TranslationExportFormat.available(for: app.appPlatformId)
-  }
-
   var body: some View {
     ZStack(alignment: .bottom) {
       VStack(alignment: .leading, spacing: 14) {
@@ -46,7 +35,7 @@ struct AppTranslationImportSection: View {
           .font(.headline)
 
         if apps.isEmpty {
-          Text("Add an app in the Apps tab first, then import platform files into that app.")
+          Text("Add an app in the Apps tab first — you'll pick target apps when you review the import.")
             .font(.caption)
             .foregroundStyle(.secondary)
         } else if languages.isEmpty {
@@ -55,7 +44,7 @@ struct AppTranslationImportSection: View {
             .foregroundStyle(.secondary)
         } else {
           Text(
-            "Choose the target app and language, then pick a JSON, XML, or .strings file. You'll review new and conflicting keys before anything is saved."
+            "Pick a JSON, XML, or .strings file. In the review step you'll choose which apps get each translation (all apps are selected by default)."
           )
           .font(.caption)
           .foregroundStyle(.secondary)
@@ -74,7 +63,7 @@ struct AppTranslationImportSection: View {
             }
           }
           .buttonStyle(GradientPillButtonStyle())
-          .disabled(isParsingImport || selectedApp == nil)
+          .disabled(isParsingImport)
 
           if let importError {
             Text(importError)
@@ -90,10 +79,9 @@ struct AppTranslationImportSection: View {
           .stroke(AppColors.cardBorder, lineWidth: 1)
       )
       .onAppear {
-        syncDefaults()
-      }
-      .onChange(of: apps.map(\.id)) { _, _ in
-        syncDefaults()
+        if selectedLang.isEmpty, !defaultLang.isEmpty {
+          selectedLang = defaultLang
+        }
       }
       .sheet(isPresented: $showImportReview, onDismiss: { importPlan = nil }) {
         if importPlan != nil {
@@ -102,7 +90,6 @@ struct AppTranslationImportSection: View {
               get: { importPlan! },
               set: { importPlan = $0 }
             ),
-            targetAppName: selectedApp?.name,
             isApplying: isApplyingImport,
             onCancel: { showImportReview = false },
             onImport: applyImport
@@ -122,29 +109,6 @@ struct AppTranslationImportSection: View {
       horizontalSpacing: 24,
       verticalSpacing: 14
     ) {
-      VStack(alignment: .leading, spacing: 6) {
-        Text("Target app")
-          .font(.caption.weight(.medium))
-          .foregroundColor(.secondary)
-
-        Picker(selection: $selectedAppId) {
-          Text("Select app").tag(Optional<UUID>.none)
-          ForEach(apps) { app in
-            Text(app.name).tag(Optional(app.id))
-          }
-        } label: {
-          EmptyView()
-        }
-        .labelsHidden()
-        .pickerStyle(.menu)
-        .fixedSize()
-        .onChange(of: selectedAppId) { _, _ in
-          if let app = selectedApp {
-            selectedFormat = TranslationExportFormat.available(for: app.appPlatformId).first ?? .json
-          }
-        }
-      }
-
       VStack(alignment: .leading, spacing: 6) {
         Text("Language")
           .font(.caption.weight(.medium))
@@ -168,21 +132,16 @@ struct AppTranslationImportSection: View {
           .font(.caption.weight(.medium))
           .foregroundColor(.secondary)
 
-        if availableFormats.count > 1 {
-          Picker(selection: $selectedFormat) {
-            ForEach(availableFormats) { format in
-              Text(format.label).tag(format)
-            }
-          } label: {
-            EmptyView()
+        Picker(selection: $selectedFormat) {
+          ForEach(TranslationExportFormat.allCases) { format in
+            Text(format.label).tag(format)
           }
-          .labelsHidden()
-          .pickerStyle(.segmented)
-          .frame(width: CGFloat(availableFormats.count) * 70)
-        } else {
-          Text(availableFormats.first?.label ?? selectedFormat.label)
-            .font(.subheadline.weight(.medium))
+        } label: {
+          EmptyView()
         }
+        .labelsHidden()
+        .pickerStyle(.segmented)
+        .frame(width: CGFloat(TranslationExportFormat.allCases.count) * 70)
       }
     }
   }
@@ -194,18 +153,7 @@ struct AppTranslationImportSection: View {
     )
   }
 
-  private func syncDefaults() {
-    if selectedAppId == nil, let first = apps.first {
-      selectedAppId = first.id
-      selectedFormat = TranslationExportFormat.available(for: first.appPlatformId).first ?? .json
-    }
-    if selectedLang.isEmpty, !defaultLang.isEmpty {
-      selectedLang = defaultLang
-    }
-  }
-
   private func pickImportFile() {
-    guard let app = selectedApp else { return }
     let lang = selectedLang.isEmpty ? defaultLang : selectedLang
     guard !lang.isEmpty else { return }
 
@@ -224,7 +172,6 @@ struct AppTranslationImportSection: View {
           let content = try String(contentsOf: url, encoding: .utf8)
           let plan = try await importUsecase.prepare(
             workspaceId: workspaceId,
-            appId: app.id,
             lang: lang,
             format: selectedFormat,
             content: content

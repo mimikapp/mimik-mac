@@ -79,7 +79,11 @@ extension Container {
 
   var importAppTranslationsUsecase: Factory<ImportAppTranslationsUsecase> {
     self {
-      ImportAppTranslationsUsecase(repo: self.trslnRepo(), valueUsecase: self.trslnValueUsecase())
+      ImportAppTranslationsUsecase(
+        repo: self.trslnRepo(),
+        valueUsecase: self.trslnValueUsecase(),
+        listAppsUsecase: self.listWorkspaceAppsUsecase()
+      )
     }
   }
   

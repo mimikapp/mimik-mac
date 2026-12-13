@@ -3,7 +3,7 @@ run-name: mimik-${{ github.run_number }} · ${{ github.ref_name }} · ${{ github
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
     tags:
       - "pre-beta*"
   pull_request:
@@ -69,14 +69,9 @@ jobs:
 
       - name: Create DMG
         run: |
-          mkdir dmg
-          cp -R build/export/*.app dmg/
-          hdiutil create \
-            -volname "Mimik" \
-            -srcfolder dmg \
-            -ov \
-            -format UDZO \
-            mimik.dmg
+          chmod +x scripts/create-mimik-dmg.sh
+          APP_PATH="$(ls -d build/export/*.app | head -1)"
+          ./scripts/create-mimik-dmg.sh "$APP_PATH" mimik.dmg
 
       - name: Artifact label (date + commit)
         id: artifact

@@ -8,17 +8,22 @@ import Foundation
 class ImportAppTranslationsUsecase {
   private let repo: WSTranslationRepo
   private let valueUsecase: TranslationValueUsecase
+  private let listAppsUsecase: ListWorkspaceAppsUsecase
 
   private static let importProvenance = "{\"source\":\"file-import\"}"
 
-  init(repo: WSTranslationRepo, valueUsecase: TranslationValueUsecase) {
+  init(
+    repo: WSTranslationRepo,
+    valueUsecase: TranslationValueUsecase,
+    listAppsUsecase: ListWorkspaceAppsUsecase
+  ) {
     self.repo = repo
     self.valueUsecase = valueUsecase
+    self.listAppsUsecase = listAppsUsecase
   }
 
   func prepare(
     workspaceId: UUID,
-    appId: UUID,
     lang: String,
     format: TranslationExportFormat,
     content: String
@@ -28,19 +33,14 @@ class ImportAppTranslationsUsecase {
 
     async let keysTask = repo.fetchKeysByWorkspaceId(workspaceId: workspaceId)
     async let groupsTask = repo.fetchAllGroups(workspaceId: workspaceId)
-    let (allKeys, allGroups) = try await (keysTask, groupsTask)
+    async let appsTask = listAppsUsecase.list(workspaceId: workspaceId)
+    let (allKeys, allGroups, apps) = try await (keysTask, groupsTask, appsTask)
 
     let groupsById = Dictionary(uniqueKeysWithValues: allGroups.map { ($0.id, $0) })
-    let includedKeys = allKeys.filter { !$0.excludedApps.contains(appId) }
-    let index = PathIndex(keys: includedKeys, groupsById: groupsById)
+    let index = PathIndex(keys: allKeys, groupsById: groupsById)
 
-    let values = try await repo.fetchValues(forKeyIds: includedKeys.map(\.id))
+    let values = try await repo.fetchValues(forKeyIds: allKeys.map(\.id))
       .filter { $0.lang == lang }
-    let effectiveByKeyId = Self.effectiveValues(
-      values: values,
-      appId: appId,
-      keyIds: includedKeys.map(\.id)
-    )
 
     var rows: [AppTranslationImportRow] = []
     for entry in parsed {
@@ -50,99 +50,84 @@ class ImportAppTranslationsUsecase {
           AppTranslationImportRow(
             pathSegments: entry.path,
             keyId: nil,
-            kind: .unmatched,
-            localValue: nil,
             importedValue: entry.value
           )
         )
         continue
       }
 
-      let local = effectiveByKeyId[key.id]
-      let trimmedImport = entry.value
-      if let local, !local.isEmpty {
-        if local == trimmedImport {
-          rows.append(
-            AppTranslationImportRow(
-              pathSegments: entry.path,
-              keyId: key.id,
-              kind: .unchanged,
-              localValue: local,
-              importedValue: trimmedImport
-            )
-          )
-        } else {
-          rows.append(
-            AppTranslationImportRow(
-              pathSegments: entry.path,
-              keyId: key.id,
-              kind: .conflict,
-              localValue: local,
-              importedValue: trimmedImport,
-              resolution: .keepLocal
-            )
-          )
-        }
-      } else {
-        rows.append(
-          AppTranslationImportRow(
-            pathSegments: entry.path,
-            keyId: key.id,
-            kind: .newValue,
-            localValue: local,
-            importedValue: trimmedImport
-          )
+      let targets = apps.compactMap { app -> AppTranslationImportTarget? in
+        guard !key.excludedApps.contains(app.id) else { return nil }
+        let local = Self.effectiveValue(
+          values: values,
+          appId: app.id,
+          keyId: key.id
+        )
+        let status = Self.status(local: local, imported: entry.value)
+        return AppTranslationImportTarget(
+          appId: app.id,
+          appName: app.name,
+          localValue: local,
+          status: status,
+          isSelected: true,
+          resolution: .keepLocal
         )
       }
+
+      rows.append(
+        AppTranslationImportRow(
+          pathSegments: entry.path,
+          keyId: key.id,
+          importedValue: entry.value,
+          appTargets: targets
+        )
+      )
     }
 
     rows.sort { $0.displayPath.localizedCaseInsensitiveCompare($1.displayPath) == .orderedAscending }
+    let appOptions = apps.map { AppTranslationImportAppOption(id: $0.id, name: $0.name) }
     return AppTranslationImportPlan(
       workspaceId: workspaceId,
-      appId: appId,
       lang: lang,
       format: format,
+      apps: appOptions,
       rows: rows
     )
   }
 
   func apply(_ plan: AppTranslationImportPlan) async throws -> Int {
-    let values = try await repo.fetchValues(
-      forKeyIds: plan.rows.compactMap(\.keyId)
-    ).filter { $0.lang == plan.lang }
-
     var applied = 0
     for row in plan.rows {
       guard let keyId = row.keyId else { continue }
-      let shouldWrite: Bool
-      let value: String
-      switch row.kind {
-      case .newValue:
-        shouldWrite = true
-        value = row.importedValue
-      case .conflict where row.resolution == .useImported:
-        shouldWrite = true
-        value = row.importedValue
-      default:
-        continue
+      for target in row.appTargets where plan.shouldApply(target) {
+        _ = try await valueUsecase.save(
+          keyId: keyId,
+          lang: plan.lang,
+          value: row.importedValue,
+          translatedBy: Self.importProvenance,
+          appId: target.appId
+        )
+        applied += 1
       }
-
-      let appIdForSave = Self.storageAppId(
-        keyId: keyId,
-        lang: plan.lang,
-        appId: plan.appId,
-        values: values
-      )
-      _ = try await valueUsecase.save(
-        keyId: keyId,
-        lang: plan.lang,
-        value: value,
-        translatedBy: Self.importProvenance,
-        appId: appIdForSave
-      )
-      applied += 1
     }
     return applied
+  }
+
+  private static func status(local: String, imported: String) -> AppTranslationImportTargetStatus {
+    if local.isEmpty { return .newValue }
+    if local == imported { return .unchanged }
+    return .conflict
+  }
+
+  private static func effectiveValue(
+    values: [TranslationValueDTO],
+    appId: UUID,
+    keyId: UUID
+  ) -> String {
+    if let override = values.first(where: { $0.keyId == keyId && $0.appId == appId }) {
+      return override.value
+    }
+    return values.first(where: { $0.keyId == keyId && $0.appId == nil })?.value ?? ""
   }
 
   // MARK: - Parsing
@@ -260,36 +245,6 @@ class ImportAppTranslationsUsecase {
     escaped = escaped.replacingOccurrences(of: "&gt;", with: ">")
     escaped = escaped.replacingOccurrences(of: "&amp;", with: "&")
     return escaped
-  }
-
-  private static func effectiveValues(
-    values: [TranslationValueDTO],
-    appId: UUID,
-    keyIds: [UUID]
-  ) -> [UUID: String] {
-    let keyIdSet = Set(keyIds)
-    var valueByKeyId = Dictionary(
-      values.filter { $0.appId == nil && keyIdSet.contains($0.keyId) }.map { ($0.keyId, $0.value) },
-      uniquingKeysWith: { _, latest in latest }
-    )
-    for override in values where override.appId == appId && keyIdSet.contains(override.keyId) {
-      valueByKeyId[override.keyId] = override.value
-    }
-    return valueByKeyId
-  }
-
-  /// Writes to the same layer export reads: an existing app override is
-  /// updated in place; otherwise the shared default is updated.
-  private static func storageAppId(
-    keyId: UUID,
-    lang: String,
-    appId: UUID,
-    values: [TranslationValueDTO]
-  ) -> UUID? {
-    let hasOverride = values.contains {
-      $0.keyId == keyId && $0.lang == lang && $0.appId == appId
-    }
-    return hasOverride ? appId : nil
   }
 }
 

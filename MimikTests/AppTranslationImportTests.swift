@@ -21,49 +21,50 @@ final class AppTranslationImportTests: XCTestCase {
     )
   }
 
-  func testImportPlanApplyCount() {
+  func testImportPlanApplyCountPerApp() {
     let keyId = UUID()
-  let rows = [
+    let appA = UUID()
+    let appB = UUID()
+    let rows = [
       AppTranslationImportRow(
-        pathSegments: ["a"],
+        pathSegments: ["greeting"],
         keyId: keyId,
-        kind: .newValue,
-        localValue: nil,
-        importedValue: "1"
-      ),
-      AppTranslationImportRow(
-        pathSegments: ["b"],
-        keyId: keyId,
-        kind: .conflict,
-        localValue: "local",
-        importedValue: "imported",
-        resolution: .useImported
-      ),
-      AppTranslationImportRow(
-        pathSegments: ["c"],
-        keyId: keyId,
-        kind: .conflict,
-        localValue: "local",
-        importedValue: "imported",
-        resolution: .keepLocal
-      ),
-      AppTranslationImportRow(
-        pathSegments: ["d"],
-        keyId: nil,
-        kind: .unmatched,
-        localValue: nil,
-        importedValue: "x"
+        importedValue: "Hi",
+        appTargets: [
+          AppTranslationImportTarget(
+            appId: appA,
+            appName: "Android",
+            localValue: "",
+            status: .newValue,
+            isSelected: true,
+            resolution: .keepLocal
+          ),
+          AppTranslationImportTarget(
+            appId: appB,
+            appName: "iOS",
+            localValue: "Hello",
+            status: .conflict,
+            isSelected: true,
+            resolution: .useImported
+          ),
+        ]
       ),
     ]
-    let plan = AppTranslationImportPlan(
+    var plan = AppTranslationImportPlan(
       workspaceId: UUID(),
-      appId: UUID(),
       lang: "en",
       format: .json,
+      apps: [
+        AppTranslationImportAppOption(id: appA, name: "Android"),
+        AppTranslationImportAppOption(id: appB, name: "iOS"),
+      ],
       rows: rows
     )
     XCTAssertEqual(plan.applyCount, 2)
-    XCTAssertEqual(plan.conflictCount, 2)
-    XCTAssertEqual(plan.unmatchedCount, 1)
+
+    plan.setAppEnabled(appA, enabled: false)
+    XCTAssertEqual(plan.applyCount, 1)
+    XCTAssertFalse(plan.isAppEnabled(appA))
+    XCTAssertTrue(plan.isAppEnabled(appB))
   }
 }
