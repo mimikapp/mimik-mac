@@ -31,6 +31,7 @@ class WSTranslationKeyLocalDataSource {
   func fetchByWorkspaceId(workspaceId: UUID) async throws -> [TranslationKeyEntity] {
     let request: NSFetchRequest<TranslationKeyEntity> = TranslationKeyEntity.fetchRequest()
     request.predicate = NSPredicate(format: "workspaceId == %@", workspaceId as CVarArg)
+    request.fetchBatchSize = 500
     return try await context.perform { [context] in try context.fetch(request) }
   }
   
@@ -57,6 +58,7 @@ class WSTranslationKeyLocalDataSource {
     request.sortDescriptors = [
       NSSortDescriptor(key: "createdAt", ascending: true)
     ]
+    request.fetchBatchSize = 500
     return try await context.perform { [context] in try context.fetch(request) }
   }
 

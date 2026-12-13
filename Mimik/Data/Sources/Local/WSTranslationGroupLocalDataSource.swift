@@ -72,20 +72,13 @@ class WSTranslationGroupLocalDataSource {
     workspaceId: UUID,
     parentGroupId: UUID? = nil
   ) async throws -> TranslationGroupDTO {
-    let doc = TranslationGroupEntity(context: context)
-    doc.id = UUID()
-    doc.key = key
-    doc.workspaceId = workspaceId
-    doc.parentGroupId = parentGroupId
-    doc.createdAt = Date()
-    doc.updatedAt = Date()
-        
-    try await context.perform { [weak context] in
-      if context?.hasChanges == true {
-        try context?.save()
-      }
+    return try await context.perform { [context] in
+      let doc = TranslationGroupEntity(context: context)
+      doc.id = UUID(); doc.key = key; doc.workspaceId = workspaceId; doc.parentGroupId = parentGroupId
+      doc.createdAt = Date(); doc.updatedAt = Date()
+      try context.save()
+      return doc.toDTO()
     }
-    return doc.toDTO()
   }
 
   func delete(id: UUID) async throws {

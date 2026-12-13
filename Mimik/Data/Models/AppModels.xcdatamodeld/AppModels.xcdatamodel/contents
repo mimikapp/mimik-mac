@@ -60,4 +60,13 @@
         <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="workspaceId" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
     </entity>
+    <entity name="TranslationImportRecordEntity" representedClassName="TranslationImportRecordEntity" syncable="NO" codeGenerationType="class">
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="jobId" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="sourcePath" attributeType="String"/>
+        <attribute name="importedValue" attributeType="String"/>
+        <attribute name="workspaceKeyId" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="status" attributeType="String"/>
+        <attribute name="decisionsJSON" attributeType="Binary"/>
+    </entity>
 </model>

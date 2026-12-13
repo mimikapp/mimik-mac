@@ -32,6 +32,7 @@ class WSTranslationValueLocalDataSource {
     guard !keyIds.isEmpty else { return [] }
     let request: NSFetchRequest<TranslationValueEntity> = TranslationValueEntity.fetchRequest()
     request.predicate = NSPredicate(format: "keyId IN %@", keyIds as CVarArg)
+    request.fetchBatchSize = 500
     return try await context.perform { [context] in try context.fetch(request) }
   }
 
