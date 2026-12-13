@@ -16,6 +16,7 @@ struct AppTranslationImportSection: View {
   let defaultLang: String
   var onImported: () -> Void = {}
 
+  @Environment(TranslationsNavigator.self) private var translationsNav
   @Injected(\.importAppTranslationsUsecase) private var importUsecase: ImportAppTranslationsUsecase
 
   @State private var selectedLang: String = ""
@@ -23,9 +24,6 @@ struct AppTranslationImportSection: View {
 
   @State private var isParsingImport = false
   @State private var importError: String?
-  @State private var importPlan: AppTranslationImportPlan?
-  @State private var showImportReview = false
-  @State private var isApplyingImport = false
   @State private var showImportedToast = false
 
   var body: some View {
@@ -83,22 +81,10 @@ struct AppTranslationImportSection: View {
           selectedLang = defaultLang
         }
       }
-      .sheet(isPresented: $showImportReview, onDismiss: { importPlan = nil }) {
-        if importPlan != nil {
-          AppTranslationImportReviewView(
-            plan: Binding(
-              get: { importPlan! },
-              set: { importPlan = $0 }
-            ),
-            isApplying: isApplyingImport,
-            onCancel: { showImportReview = false },
-            onImport: applyImport
-          )
-        }
-      }
 
       Snackbar(text: "Imported successfully", show: showImportedToast)
-    }.padding(.top, 8)
+    }
+    .padding(.top, 8)
   }
 
   @ViewBuilder
@@ -178,8 +164,9 @@ struct AppTranslationImportSection: View {
           )
           await MainActor.run {
             isParsingImport = false
-            importPlan = plan
-            showImportReview = true
+            translationsNav.importReview = ImportTranslationReviewSheet(
+              store: AppTranslationImportReviewStore(plan: plan)
+            )
           }
         } catch {
           await MainActor.run {
@@ -188,33 +175,6 @@ struct AppTranslationImportSection: View {
               (error as? LocalizedError)?.errorDescription
               ?? "Couldn't read the translation file."
           }
-        }
-      }
-    }
-  }
-
-  private func applyImport() {
-    guard let plan = importPlan else { return }
-    isApplyingImport = true
-    Task {
-      do {
-        let applied = try await importUsecase.apply(plan)
-        await MainActor.run {
-          isApplyingImport = false
-          guard applied > 0 else { return }
-          showImportReview = false
-          importPlan = nil
-          showImportedToast = true
-          onImported()
-          DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
-            showImportedToast = false
-          }
-        }
-      } catch {
-        await MainActor.run {
-          isApplyingImport = false
-          importError = "Couldn't save the import. Please try again."
-          showImportReview = false
         }
       }
     }

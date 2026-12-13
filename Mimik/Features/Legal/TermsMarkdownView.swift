@@ -106,6 +106,7 @@ struct TermsDocumentScrollArea: View {
       .overlay {
         RoundedRectangle(cornerRadius: 12, style: .continuous)
           .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+          .allowsHitTesting(false)
       }
   }
 }
@@ -139,7 +140,9 @@ struct TermsDocumentPanel<Header: View, Footer: View>: View {
     .overlay {
       RoundedRectangle(cornerRadius: 14, style: .continuous)
         .strokeBorder(Color.primary.opacity(0.1), lineWidth: 1)
+        .allowsHitTesting(false)
     }
     .shadow(color: .black.opacity(0.06), radius: 20, y: 8)
+    .allowsHitTesting(true)
   }
 }

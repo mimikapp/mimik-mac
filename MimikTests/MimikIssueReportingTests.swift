@@ -21,13 +21,13 @@ final class MimikIssueReportingTests: XCTestCase {
     XCTAssertTrue(query.contains("Steps+here") || query.contains("Steps%20here"))
   }
 
-  func testUncleanExitDetectedOnSecondLaunch() throws {
+  func testUncleanExitDetectedAfterMainUISession() throws {
     let folder = FileManager.default.temporaryDirectory
       .appendingPathComponent("MimikCrashTests-\(UUID().uuidString)", isDirectory: true)
     let monitor = MimikSessionCrashMonitor(fileManager: .default, storageDirectory: folder)
 
-    monitor.beginSession()
-    monitor.beginSession()
+    monitor.activateMainUISessionIfNeeded()
+    monitor.activateMainUISessionIfNeeded()
 
     let prompt = monitor.consumePromptContext()
     XCTAssertNotNil(prompt)
@@ -41,9 +41,9 @@ final class MimikIssueReportingTests: XCTestCase {
       .appendingPathComponent("MimikCrashTests-\(UUID().uuidString)", isDirectory: true)
     let monitor = MimikSessionCrashMonitor(fileManager: .default, storageDirectory: folder)
 
-    monitor.beginSession()
+    monitor.activateMainUISessionIfNeeded()
     monitor.endSessionCleanly()
-    monitor.beginSession()
+    monitor.activateMainUISessionIfNeeded()
 
     XCTAssertNil(monitor.consumePromptContext())
 

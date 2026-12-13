@@ -66,7 +66,7 @@ struct GroupsSectionView: View {
           .padding(.horizontal, 16)
       } forData: { groups in
         HFlow(alignment: .top, spacing: 16) {
-          ForEach(groups) { group in
+          ForEach(groups.sorted { $0.key.localizedCaseInsensitiveCompare($1.key) == .orderedAscending }) { group in
             GroupFolderCardView(group: group, onClick: onGroupTap)
           }
           addGroupCard
@@ -101,9 +101,11 @@ struct KeysSectionView: View {
   /// When set, only keys included in this app are shown - lets the app
   /// filter in GroupBreadcrumb scope this list to one app at a time.
   let selectedAppFilter: WSAppDTO?
+  let searchText: String
   @Binding var isAddingKey: Bool
   let onAdded: () -> Void
   let onEditKey: (TranslationKeyDTO) -> Void
+  let onDeleteKey: (TranslationKeyDTO) -> Void
 
   var body: some View {
     ViewStateUIBuilder(
@@ -115,18 +117,22 @@ struct KeysSectionView: View {
           .foregroundColor(.red)
           .padding(.horizontal, 16)
       } forData: { allItems in
-        return VStack(spacing: 8) {
-          let items = allItems.filter { $0.isIncluded(in: selectedAppFilter) }
-
-          if items.isEmpty {
+        let filteredCount = allItems.reduce(into: 0) { count, item in
+          if item.isIncluded(in: selectedAppFilter) && matches(item) { count += 1 }
+        }
+        return LazyVStack(alignment: .leading, spacing: 8) {
+          if filteredCount == 0 {
             EmptyKeysPlaceholder()
           }
-          ForEach(items) { item in
-            TranslationKeyRowView(item: item, onEdit: onEditKey)
+          ForEach(allItems) { item in
+            if item.isIncluded(in: selectedAppFilter) && matches(item) {
+              TranslationKeyRowView(item: item, onEdit: onEditKey, onDelete: onDeleteKey)
+            }
           }
           addKeyRow
         }
         .padding(.horizontal, 16)
+        .transaction { transaction in transaction.animation = nil }
       } forNoData: {
         VStack(spacing: 8) {
           EmptyKeysPlaceholder()
@@ -134,6 +140,10 @@ struct KeysSectionView: View {
         }
         .padding(.horizontal, 16)
       }
+  }
+
+  private func matches(_ item: KeyListItem) -> Bool {
+    searchText.isEmpty || item.key.key.localizedCaseInsensitiveContains(searchText)
   }
 
   private var addKeyRow: some View {

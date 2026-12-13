@@ -31,6 +31,18 @@ class TranslationGroupDetailUsecase {
   func getKeys(groupId: UUID) async throws -> [TranslationKeyDTO] {
     return try await repo.fetchKeysByGroupId(groupId: groupId)
   }
+  func getWorkspaceKeys(workspaceId: UUID) async throws -> [TranslationKeyDTO] {
+    try await repo.fetchKeysByWorkspaceId(workspaceId: workspaceId)
+  }
+  func getAllGroups(workspaceId: UUID) async throws -> [TranslationGroupDTO] {
+    try await repo.fetchAllGroups(workspaceId: workspaceId)
+  }
+
+  func deleteKey(id: UUID) async throws {
+    let values = try await repo.fetchValues(forKeyIds: [id])
+    for value in values { try await repo.deleteValue(id: value.id) }
+    try await repo.deleteKey(id: id)
+  }
   
   func getRootGroupsByWorkspaceId(workspaceId: UUID) async throws -> [TranslationGroupDTO] {
     return try await repo.fetchRootGroupsByWorkspaceId(workspaceId: workspaceId)

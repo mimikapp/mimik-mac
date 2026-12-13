@@ -42,21 +42,25 @@ class TrslnGroupDetailViewModel {
   /// Loads the direct subgroups and keys that live inside `groupId`, plus
   /// enough language/value data to show each key's default-language
   /// translation and how many active languages still need one.
-  func load(groupId: UUID, workspaceId: UUID) {
-    childGroups = .loading()
-    keys = .loading()
-    workspaceApps = .loading()
+  func load(groupId: UUID, workspaceId: UUID, searchQuery: String = "") {
+    if searchQuery.isEmpty { keys = .loading() }
+    if searchQuery.isEmpty {
+      childGroups = .loading()
+      workspaceApps = .loading()
+    }
     Task {
       do {
         async let childrenTask = detailUsecase.getChildren(id: groupId)
-        async let rawKeysTask = detailUsecase.getKeys(groupId: groupId)
         async let workspaceTask = getWorkspaceUsecase.get(id: workspaceId)
         async let addedLangsTask = langUsecase.getAddedLanguages(workspaceId: workspaceId)
         async let appsTask = listAppsUsecase.list(workspaceId: workspaceId)
 
-        let (children, rawKeys, workspace, addedLangs, apps) = try await (
-          childrenTask, rawKeysTask, workspaceTask, addedLangsTask, appsTask
+        let (children, workspace, addedLangs, apps) = try await (
+          childrenTask, workspaceTask, addedLangsTask, appsTask
         )
+        let rawKeys = searchQuery.isEmpty
+          ? try await detailUsecase.getKeys(groupId: groupId)
+          : try await detailUsecase.getWorkspaceKeys(workspaceId: workspaceId)
 
         let activeLangs = addedLangs.values
           .filter { $0.active }
@@ -67,6 +71,13 @@ class TrslnGroupDetailViewModel {
           }
         let activeLangCodes = activeLangs.map(\.code)
 
+        let groups: [TranslationGroupDTO]
+        if searchQuery.isEmpty {
+          groups = []
+        } else {
+          groups = try await detailUsecase.getAllGroups(workspaceId: workspaceId)
+        }
+        let groupsById = Dictionary(uniqueKeysWithValues: groups.map { ($0.id, $0) })
         let values = try await valueUsecase.getValues(forKeyIds: rawKeys.map { $0.id })
         let valuesByKeyId = Dictionary(grouping: values, by: { $0.keyId })
 
@@ -87,7 +98,8 @@ class TrslnGroupDetailViewModel {
             key: key,
             defaultLangValue: valuesByLang[workspace.defLang],
             translatedCount: translatedCount,
-            totalLanguages: activeLangCodes.count
+            totalLanguages: activeLangCodes.count,
+            groupPath: searchQuery.isEmpty ? nil : groupPath(for: key, groupsById: groupsById)
           )
         }
 
@@ -106,6 +118,12 @@ class TrslnGroupDetailViewModel {
         }
       }
     }
+  }
+
+  private func groupPath(for key: TranslationKeyDTO, groupsById: [UUID: TranslationGroupDTO]) -> String? {
+    var parts: [String] = []; var id: UUID? = key.groupId
+    while let groupId = id, let group = groupsById[groupId] { if group.parentGroupId != nil { parts.insert(group.key, at: 0) }; id = group.parentGroupId }
+    return parts.isEmpty ? nil : parts.joined(separator: " › ")
   }
 
   func bulkTranslateWithAI(
@@ -133,6 +151,17 @@ class TrslnGroupDetailViewModel {
             error: (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
           )
         }
+      }
+    }
+  }
+
+  func deleteKey(_ key: TranslationKeyDTO, workspaceId: UUID, groupId: UUID) {
+    Task {
+      do {
+        try await detailUsecase.deleteKey(id: key.id)
+        load(groupId: groupId, workspaceId: workspaceId)
+      } catch {
+        // The list remains intact; the next reload will surface any server error.
       }
     }
   }

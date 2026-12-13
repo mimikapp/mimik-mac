@@ -28,7 +28,13 @@ class ImportAppTranslationsUsecase {
     format: TranslationExportFormat,
     content: String
   ) async throws -> AppTranslationImportPlan {
-    let parsed = try parse(content: content, format: format)
+    let rawParsed = try parse(content: content, format: format)
+    let parsed = Self.normalizeImportedPaths(rawParsed, format: format).map { entry in
+      // JSON already expresses groups as nested objects. Only flattened
+      // formats need underscore-based hierarchy reconstruction.
+      let path = entry.path
+      return (path: path, value: entry.value, originalKey: format == .xml ? entry.path.joined(separator: "_") : nil)
+    }
     guard !parsed.isEmpty else { throw AppTranslationImportError.emptyFile }
 
     async let keysTask = repo.fetchKeysByWorkspaceId(workspaceId: workspaceId)
@@ -46,11 +52,23 @@ class ImportAppTranslationsUsecase {
     for entry in parsed {
       let key = index.key(forPath: entry.path, format: format)
       guard let key else {
+        let targets = apps.map {
+          AppTranslationImportTarget(
+            appId: $0.id,
+            appName: $0.name,
+            localValue: "",
+            status: .newValue,
+            isSelected: true,
+            resolution: .useImported
+          )
+        }
         rows.append(
           AppTranslationImportRow(
             pathSegments: entry.path,
             keyId: nil,
-            importedValue: entry.value
+            importedValue: entry.value,
+            originalKey: entry.originalKey,
+            appTargets: targets
           )
         )
         continue
@@ -70,7 +88,7 @@ class ImportAppTranslationsUsecase {
           localValue: local,
           status: status,
           isSelected: true,
-          resolution: .keepLocal
+          resolution: .useImported
         )
       }
 
@@ -79,13 +97,16 @@ class ImportAppTranslationsUsecase {
           pathSegments: entry.path,
           keyId: key.id,
           importedValue: entry.value,
+          originalKey: entry.originalKey,
           appTargets: targets
         )
       )
     }
 
     rows.sort { $0.displayPath.localizedCaseInsensitiveCompare($1.displayPath) == .orderedAscending }
-    let appOptions = apps.map { AppTranslationImportAppOption(id: $0.id, name: $0.name) }
+    let appOptions = apps.map {
+      AppTranslationImportAppOption(id: $0.id, name: $0.name, platformId: $0.appPlatformId)
+    }
     return AppTranslationImportPlan(
       workspaceId: workspaceId,
       lang: lang,
@@ -95,10 +116,68 @@ class ImportAppTranslationsUsecase {
     )
   }
 
+  private static func normalizeImportedPaths(
+    _ entries: [(path: [String], value: String)],
+    format: TranslationExportFormat
+  ) -> [(path: [String], value: String)] {
+    guard format != .json else { return entries }
+    let paths = entries.map { $0.path.flatMap { $0.split(separator: "_").map(String.init) } }
+    return entries.enumerated().map { index, entry in
+      let parts = paths[index]
+      var groupLength = 0
+      if parts.count > 1 {
+        for length in stride(from: parts.count - 1, through: 1, by: -1) {
+          let prefix = Array(parts.prefix(length))
+          let matches = paths.filter { $0.count > length && Array($0.prefix(length)) == prefix }
+          if matches.count >= 2 { groupLength = length; break }
+        }
+      }
+      let normalized = groupLength > 0
+        ? Array(parts.prefix(groupLength)) + [parts.dropFirst(groupLength).joined(separator: "_")]
+        : [entry.path.joined(separator: "_")]
+      return (path: normalized, value: entry.value)
+    }
+  }
+
   func apply(_ plan: AppTranslationImportPlan) async throws -> Int {
     var applied = 0
+    let allValues = try await repo.fetchValues(forKeyIds: plan.rows.compactMap(\.keyId))
     for row in plan.rows {
-      guard let keyId = row.keyId else { continue }
+      let keyId: UUID
+      if let existing = row.keyId {
+        keyId = existing
+      } else {
+        let selected = row.appTargets.filter { plan.shouldApply($0) }
+        guard !selected.isEmpty else { continue }
+        let root = try await repo.addDefGroup(workspaceId: plan.workspaceId)
+        var groupId = root.id
+        if row.id.split(separator: ".").count > 1 {
+          for segment in row.id.split(separator: ".").dropLast() {
+            let name = String(segment)
+            let groups = try await repo.fetchGroupsByParent(parentId: groupId)
+            if let existing = groups.first(where: { $0.key == name }) {
+              groupId = existing.id
+            } else {
+              groupId = try await repo.addGroup(workspaceId: plan.workspaceId, name: name, parentId: groupId).id
+            }
+          }
+        }
+        let createdKey = try await repo.addTranslation(
+          key: row.id.split(separator: ".").last.map(String.init) ?? row.id,
+          groupId: groupId,
+          workspaceId: plan.workspaceId,
+          excludedApps: plan.apps.map(\.id).filter { appId in !selected.contains(where: { $0.appId == appId }) }
+        )
+        keyId = createdKey.id
+      }
+
+      if row.keyId != nil,
+         row.appTargets.contains(where: { plan.shouldApply($0) && $0.resolution == .useImported }) {
+        for value in allValues where value.keyId == keyId && value.lang != plan.lang {
+          try await repo.deleteValue(id: value.id)
+        }
+      }
+
       for target in row.appTargets where plan.shouldApply(target) {
         _ = try await valueUsecase.save(
           keyId: keyId,
@@ -210,6 +289,10 @@ class ImportAppTranslationsUsecase {
       else { return }
       let name = String(content[nameRange])
       let value = unescapeAndroidXML(String(content[valueRange]))
+      // Android exports flatten the workspace hierarchy with underscores:
+      // account_settings -> account group + settings key. Recreate that
+      // hierarchy during import so unmatched keys are stored consistently
+      // with the existing group/key convention.
       entries.append(([name], value))
     }
     if entries.isEmpty {
@@ -274,8 +357,7 @@ private struct PathIndex {
   func key(forPath path: [String], format: TranslationExportFormat) -> TranslationKeyDTO? {
     switch format {
     case .xml:
-      guard let name = path.first else { return nil }
-      return byAndroidName[name]
+      return byAndroidName[AppTranslationPathing.androidResourceName(from: path)]
     case .json, .strings:
       return bySegments[path]
     }

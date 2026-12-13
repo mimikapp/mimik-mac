@@ -16,6 +16,7 @@ final class MimikSessionCrashMonitor: @unchecked Sendable {
   private let lock = NSLock()
   private var handlersInstalled = false
   private var pendingPromptContext: MimikCrashContext?
+  private var mainUISessionStarted = false
 
   init(fileManager: FileManager = .default, storageDirectory: URL? = nil) {
     self.fileManager = fileManager
@@ -41,15 +42,23 @@ final class MimikSessionCrashMonitor: @unchecked Sendable {
     }
   }
 
-  /// Call once at launch. Saves a prompt payload for the main UI, if any.
-  func beginSession() {
+  /// Call when the user reaches the main app (after terms). Defers “unclean quit” detection until then.
+  func activateMainUISessionIfNeeded() {
+    lock.lock()
+    if mainUISessionStarted {
+      lock.unlock()
+      return
+    }
+    mainUISessionStarted = true
+    lock.unlock()
+
     try? fileManager.createDirectory(at: storageDirectory, withIntermediateDirectories: true)
 
     let pending = loadPendingCrash() ?? uncleanExitContextIfNeeded()
     lock.lock()
     pendingPromptContext = pending
     lock.unlock()
-    writeActiveSessionMarker()
+    writeActiveSessionMarker(mainUIActive: true)
   }
 
   func consumePromptContext() -> MimikCrashContext? {
@@ -78,9 +87,12 @@ final class MimikSessionCrashMonitor: @unchecked Sendable {
     guard fileManager.fileExists(atPath: activeSessionURL.path) else {
       return nil
     }
-    let startedAt = loadActiveSession()?.startedAt ?? Date()
+    guard let previous = loadActiveSession(), previous.mainUIActive else {
+      try? fileManager.removeItem(at: activeSessionURL)
+      return nil
+    }
     return MimikCrashContext(
-      occurredAt: startedAt,
+      occurredAt: previous.startedAt,
       summary: "Mimik did not shut down cleanly last time.",
       exceptionName: nil,
       reason: nil,
@@ -123,6 +135,8 @@ final class MimikSessionCrashMonitor: @unchecked Sendable {
   private struct ActiveSession: Codable {
     let pid: Int32
     let startedAt: Date
+    /// Only unclean exits count after the user passed terms and used the main UI.
+    var mainUIActive: Bool = false
   }
 
   private func loadActiveSession() -> ActiveSession? {
@@ -130,8 +144,12 @@ final class MimikSessionCrashMonitor: @unchecked Sendable {
     return try? JSONDecoder().decode(ActiveSession.self, from: data)
   }
 
-  private func writeActiveSessionMarker() {
-    let session = ActiveSession(pid: ProcessInfo.processInfo.processIdentifier, startedAt: Date())
+  private func writeActiveSessionMarker(mainUIActive: Bool) {
+    let session = ActiveSession(
+      pid: ProcessInfo.processInfo.processIdentifier,
+      startedAt: Date(),
+      mainUIActive: mainUIActive
+    )
     guard let data = try? JSONEncoder().encode(session) else { return }
     try? data.write(to: activeSessionURL, options: .atomic)
   }

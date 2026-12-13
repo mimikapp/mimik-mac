@@ -11,6 +11,8 @@ import AppKit
 struct TranslationKeyRowView: View {
   let item: KeyListItem
   var onEdit: (TranslationKeyDTO) -> Void = { _ in }
+  var onDelete: (TranslationKeyDTO) -> Void = { _ in }
+  @State private var showingDeleteConfirmation = false
 
   @State private var isCopied = false
 
@@ -39,7 +41,7 @@ struct TranslationKeyRowView: View {
       HStack(spacing: 14) {
         VStack(alignment: .leading, spacing: 3) {
           HStack(spacing: 5) {
-            Text(item.key.key)
+            Text(item.groupPath.map { "\($0) › \(item.key.key)" } ?? item.key.key)
               .font(.caption)
               .foregroundColor(.secondary)
               .lineLimit(1)
@@ -93,6 +95,17 @@ struct TranslationKeyRowView: View {
             .clipShape(Circle())
         }
         .buttonStyle(PlainButtonStyle())
+
+        Button { showingDeleteConfirmation = true } label: {
+          Image(systemName: "trash")
+            .font(.system(size: 12, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: 28, height: 28)
+            .background(Color.red)
+            .clipShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help("Delete key")
       }
       .padding(.horizontal, 16)
       .padding(.vertical, 12)
@@ -107,6 +120,12 @@ struct TranslationKeyRowView: View {
     )
     .shadow(color: .black.opacity(0.03), radius: 3, y: 2)
     .clipShape(RoundedRectangle(cornerRadius: 12))
+    .alert("Delete key?", isPresented: $showingDeleteConfirmation) {
+      Button("Delete", role: .destructive) { onDelete(item.key) }
+      Button("Cancel", role: .cancel) {}
+    } message: {
+      Text("This deletes the key and all of its translations. This can't be undone.")
+    }
   }
 
   private func copyKey() {

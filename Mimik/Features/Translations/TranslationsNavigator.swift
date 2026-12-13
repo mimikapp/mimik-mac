@@ -21,6 +21,12 @@ import Foundation
 class TranslationsNavigator {
   var path: [Route.WorkspaceRoute.TranslationsRoute] = []
 
+  /// Import review UI (presented at tab root — not via `.sheet` on nested scroll content).
+  var importReview: ImportTranslationReviewSheet?
+  var isApplyingImport = false
+  /// Bumped after a successful import so group screens reload keys.
+  var contentRefreshToken = 0
+
   func push(to route: Route.WorkspaceRoute.TranslationsRoute) {
     path.append(route)
   }

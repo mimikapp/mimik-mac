@@ -28,6 +28,7 @@ enum AppTranslationImportTargetStatus: Equatable {
 struct AppTranslationImportAppOption: Identifiable, Equatable {
   let id: UUID
   let name: String
+  var platformId: String = ""
 }
 
 struct AppTranslationImportTarget: Identifiable, Equatable {
@@ -46,6 +47,7 @@ struct AppTranslationImportRow: Identifiable, Equatable {
   let displayPath: String
   let keyId: UUID?
   let importedValue: String
+  let originalKey: String?
   var appTargets: [AppTranslationImportTarget]
 
   var isUnmatched: Bool { keyId == nil }
@@ -54,12 +56,14 @@ struct AppTranslationImportRow: Identifiable, Equatable {
     pathSegments: [String],
     keyId: UUID?,
     importedValue: String,
+    originalKey: String? = nil,
     appTargets: [AppTranslationImportTarget] = []
   ) {
     self.id = AppTranslationPathing.dotPath(pathSegments)
     self.displayPath = AppTranslationPathing.displayPath(pathSegments)
     self.keyId = keyId
     self.importedValue = importedValue
+    self.originalKey = originalKey
     self.appTargets = appTargets
   }
 }
@@ -70,13 +74,16 @@ struct AppTranslationImportPlan: Equatable {
   let format: TranslationExportFormat
   var apps: [AppTranslationImportAppOption]
   var rows: [AppTranslationImportRow]
+  /// Global app selection is independent of individual key eligibility.
+  /// A key can be unmatched or excluded while the app still needs a visible,
+  /// editable selection state in the review screen.
+  var selectedAppIds: Set<UUID>? = nil
 
   func shouldApply(_ target: AppTranslationImportTarget) -> Bool {
     guard target.isSelected else { return false }
     switch target.status {
     case .newValue: return true
-    case .conflict: return target.resolution == .useImported
-    case .unchanged: return false
+    case .conflict, .unchanged: return target.resolution == .useImported
     }
   }
 
@@ -100,16 +107,24 @@ struct AppTranslationImportPlan: Equatable {
 
   var unmatchedCount: Int { rows.filter(\.isUnmatched).count }
 
+  var hasSelectedApps: Bool {
+    apps.contains { isAppEnabled($0.id) }
+  }
+
   mutating func setAppEnabled(_ appId: UUID, enabled: Bool) {
-    for rowIndex in rows.indices {
-      for targetIndex in rows[rowIndex].appTargets.indices
-        where rows[rowIndex].appTargets[targetIndex].appId == appId {
-        rows[rowIndex].appTargets[targetIndex].isSelected = enabled
-      }
+    if selectedAppIds == nil {
+      selectedAppIds = Set(apps.map(\.id).filter { isAppEnabledFromTargets($0) })
     }
+    if enabled { selectedAppIds!.insert(appId) }
+    else { selectedAppIds!.remove(appId) }
   }
 
   func isAppEnabled(_ appId: UUID) -> Bool {
+    if let selectedAppIds { return selectedAppIds.contains(appId) }
+    return isAppEnabledFromTargets(appId)
+  }
+
+  private func isAppEnabledFromTargets(_ appId: UUID) -> Bool {
     let targets = rows.flatMap(\.appTargets).filter { $0.appId == appId }
     guard !targets.isEmpty else { return false }
     return targets.allSatisfy(\.isSelected)

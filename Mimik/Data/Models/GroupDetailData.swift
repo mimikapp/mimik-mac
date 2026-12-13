@@ -15,8 +15,17 @@ struct KeyListItem: Identifiable {
   let defaultLangValue: String?
   let translatedCount: Int
   let totalLanguages: Int
+  let groupPath: String?
 
   var id: UUID { key.id }
+
+  init(key: TranslationKeyDTO, defaultLangValue: String?, translatedCount: Int, totalLanguages: Int, groupPath: String? = nil) {
+    self.key = key
+    self.defaultLangValue = defaultLangValue
+    self.translatedCount = translatedCount
+    self.totalLanguages = totalLanguages
+    self.groupPath = groupPath
+  }
 
   var isFullyTranslated: Bool {
     totalLanguages > 0 && translatedCount == totalLanguages

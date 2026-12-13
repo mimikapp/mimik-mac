@@ -10,7 +10,6 @@ import AppKit
 final class MimikAppDelegate: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_ notification: Notification) {
     MimikSessionCrashMonitor.shared.installHandlersIfNeeded()
-    MimikSessionCrashMonitor.shared.beginSession()
   }
 
   func applicationWillTerminate(_ notification: Notification) {

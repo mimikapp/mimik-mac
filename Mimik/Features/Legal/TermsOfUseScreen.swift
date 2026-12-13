@@ -19,6 +19,7 @@ struct TermsOfUseScreen: View {
           Color.primary.opacity(0.03)
         }
         .ignoresSafeArea()
+        .allowsHitTesting(false)
 
       TermsDocumentPanel(
         maxPanelWidth: 520,
@@ -45,11 +46,20 @@ struct TermsOfUseScreen: View {
 
   private var acceptanceFooter: some View {
     VStack(alignment: .leading, spacing: Padding.md) {
-      Toggle(isOn: $agreed) {
-        Text("I have read and agree to the Terms of Use")
-          .font(.callout)
+      Button {
+        agreed.toggle()
+      } label: {
+        HStack(alignment: .top, spacing: 8) {
+          Image(systemName: agreed ? "checkmark.square.fill" : "square")
+            .imageScale(.medium)
+          Text("I have read and agree to the Terms of Use")
+            .font(.callout)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .contentShape(Rectangle())
       }
-      .toggleStyle(.checkbox)
+      .buttonStyle(.plain)
 
       HStack {
         Button("Quit Mimik") {

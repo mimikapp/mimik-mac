@@ -50,6 +50,7 @@ struct MimikIssueReportingModifiers: ViewModifier {
         Text("Would you like to open a bug report on GitHub? Version and crash details can be included automatically.")
       }
       .onAppear {
+        MimikSessionCrashMonitor.shared.activateMainUISessionIfNeeded()
         presentCrashPromptIfNeeded()
       }
   }

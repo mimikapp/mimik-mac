@@ -48,6 +48,7 @@ struct TrslnGroupDetailView: View {
   /// GroupBreadcrumb. nil shows every key regardless of which apps it's
   /// excluded from.
   @State private var selectedAppFilter: WSAppDTO?
+  @State private var keySearchText = ""
 
   init(workspaceId: UUID, currentGroup: TranslationGroupDTO, parentGroups: [BreadcrumbItem]) {
     self.workspaceId = workspaceId
@@ -75,13 +76,19 @@ struct TrslnGroupDetailView: View {
   }
 
   private func reload() {
-    viewModel.load(groupId: currentGroup.id, workspaceId: workspaceId)
+    viewModel.load(groupId: currentGroup.id, workspaceId: workspaceId, searchQuery: keySearchText)
   }
 
   /// Count for the Keys section header - reflects the app filter, so it
   /// doesn't show a total that disagrees with what's actually listed below.
   private var filteredKeyCount: Int? {
-    viewModel.keys.data?.filter { $0.isIncluded(in: selectedAppFilter) }.count
+    viewModel.keys.data?.filter {
+      $0.isIncluded(in: selectedAppFilter) && matchesKeySearch($0)
+    }.count
+  }
+
+  private func matchesKeySearch(_ item: KeyListItem) -> Bool {
+    keySearchText.isEmpty || item.key.key.localizedCaseInsensitiveContains(keySearchText)
   }
 
   func onAddGroup() {
@@ -233,16 +240,28 @@ struct TrslnGroupDetailView: View {
           onGroupTap: onGroupTap
         )
 
-        SectionHeaderView(title: "Keys", icon: "character.book.closed.fill", count: filteredKeyCount)
+        HStack {
+          SectionHeaderView(title: "Keys", icon: "character.book.closed.fill", count: filteredKeyCount)
+          Spacer()
+          TextField("Search keys", text: $keySearchText)
+            .textFieldStyle(.roundedBorder)
+            .frame(width: 220)
+            .padding(.trailing, 16)
+        }
+        .padding(.top, 8)
         KeysSectionView(
           state: viewModel.keys,
           workspaceId: workspaceId,
           groupId: currentGroup.id,
           allApps: viewModel.workspaceApps.data ?? [],
           selectedAppFilter: selectedAppFilter,
+          searchText: keySearchText,
           isAddingKey: $isAddingKey,
           onAdded: reload,
-          onEditKey: onEditKey
+          onEditKey: onEditKey,
+          onDeleteKey: { key in
+            viewModel.deleteKey(key, workspaceId: workspaceId, groupId: currentGroup.id)
+          }
         )
       }
       .padding(.bottom, 24)
@@ -251,10 +270,22 @@ struct TrslnGroupDetailView: View {
     .onAppear {
       reload()
     }
+    .task(id: keySearchText) {
+      do {
+        try await Task.sleep(for: .milliseconds(250))
+        guard !Task.isCancelled else { return }
+        reload()
+      } catch {
+        // Search task was cancelled because the user continued typing.
+      }
+    }
     .onChange(of: nav.currentScreen) { _, newScreen in
       if newScreen == ownRoute {
         reload()
       }
+    }
+    .onChange(of: nav.contentRefreshToken) { _, _ in
+      reload()
     }
   }
 }
