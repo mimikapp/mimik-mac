@@ -70,13 +70,8 @@ final class WorkspaceVcsUsecase {
     }
 
     let plan = try await repositoryExportPlan(workspaceId: workspace.id)
-    try validateCommitWouldChange(plan: plan, workspace: workspace, root: root)
-    guard try WorkspaceRepositorySnapshotIO.writeSplitSnapshot(plan: plan, to: root) else {
-      throw GitCommandError.nothingToCommit
-    }
-    try GitCommandRunner.stageAll(at: root)
-
     let author = try MimikAuthorPreferences.identityForCommits()
+    try WorkspaceRepositorySnapshotIO.stageForCommit(plan: plan, at: root)
     try GitCommandRunner.commit(at: root, message: trimmed, author: author)
     try await persistContentHash(workspaceId: workspace.id, plan: plan)
     return GitCommandRunner.repositoryStatus(rootURL: root)
@@ -142,23 +137,6 @@ final class WorkspaceVcsUsecase {
   private func repositoryExportPlan(workspaceId: UUID) async throws -> RepositorySnapshotPlan {
     let snapshot = try await exportUsecase.exportForRepository(workspaceId: workspaceId)
     return try WorkspaceRepositorySnapshotIO.plan(for: snapshot)
-  }
-
-  private func validateCommitWouldChange(
-    plan: RepositorySnapshotPlan,
-    workspace: WorkspaceDTO,
-    root: URL
-  ) throws {
-    if WorkspaceRepositorySnapshotIO.contentMatchesHead(plan: plan, at: root) {
-      throw GitCommandError.nothingToCommit
-    }
-    if WorkspaceRepositorySnapshotIO.matchesStoredAndWorkingTree(
-      plan: plan,
-      storedContentHash: workspace.vcsLastCommittedContentHash,
-      repoRoot: root
-    ) {
-      throw GitCommandError.nothingToCommit
-    }
   }
 
   private func persistContentHash(workspaceId: UUID, plan: RepositorySnapshotPlan) async throws {

@@ -75,9 +75,8 @@ enum WorkspaceRepositorySnapshotIO {
     gitRevision: String? = nil
   ) -> WorkspaceRepositoryManifest? {
     let relative = "\(MimikWorkspaceExportSchema.repositoryDirectoryName)/\(MimikWorkspaceExportSchema.repositoryManifestFileName)"
-    if let gitRevision,
-       let data = GitCommandRunner.fileContents(at: repoRoot, revision: gitRevision, path: relative)
-    {
+    if let gitRevision {
+      guard let data = GitCommandRunner.fileContents(at: repoRoot, revision: gitRevision, path: relative) else { return nil }
       return try? WorkspaceSnapshotCodec.decodeValue(WorkspaceRepositoryManifest.self, from: data)
     }
     let url = mimikDirectory(at: repoRoot)
@@ -102,14 +101,18 @@ enum WorkspaceRepositorySnapshotIO {
     return headSnapshot.equalsIgnoringExportTimestamp(plan.snapshot)
   }
 
-  static func matchesStoredAndWorkingTree(
-    plan: RepositorySnapshotPlan,
-    storedContentHash: String?,
-    repoRoot: URL
-  ) -> Bool {
-    guard storedContentHash == plan.contentHash else { return false }
-    let legacy = repoRoot.appendingPathComponent(MimikWorkspaceExportSchema.legacyRepositorySnapshotFileName)
-    return diskMatchesPlan(plan, repoRoot: repoRoot) && !fm.fileExists(atPath: legacy.path)
+  static func stageForCommit(plan: RepositorySnapshotPlan, at root: URL) throws {
+    guard !contentMatchesHead(plan: plan, at: root) else { throw GitCommandError.nothingToCommit }
+    _ = try writeSplitSnapshot(plan: plan, to: root)
+    try GitCommandRunner.stageAll(at: root)
+
+    // A previous attempt may already have written and staged the entire snapshot.
+    let stagedPaths = try GitCommandRunner.run(in: root, arguments: [
+      "diff", "--cached", "--name-only", "--",
+      MimikWorkspaceExportSchema.repositoryDirectoryName,
+      MimikWorkspaceExportSchema.legacyRepositorySnapshotFileName,
+    ])
+    guard !stagedPaths.isEmpty else { throw GitCommandError.nothingToCommit }
   }
 
   /// Writes split layout files; returns `true` if anything on disk changed.

@@ -21,6 +21,32 @@ final class WorkspaceSyncTests: XCTestCase {
                                 approvedBy: "", translatedBy: "", appId: nil, createdAt: date, updatedAt: updated)])
   }
 
+  func testRetryAlreadyStagedSnapshotAfterCommitFailure() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    try GitCommandRunner.initRepository(at: root)
+
+    // Exercise both an initial commit and an update to an existing snapshot.
+    for text in ["Pay", "Payer"] {
+      let plan = try WorkspaceRepositorySnapshotIO.plan(for: snapshot(text, retired: false))
+      try WorkspaceRepositorySnapshotIO.stageForCommit(plan: plan, at: root)
+      let lock = root.appendingPathComponent(".git/index.lock")
+      try Data().write(to: lock)
+      XCTAssertThrowsError(try GitCommandRunner.commit(at: root, message: "Save", author: author))
+      try FileManager.default.removeItem(at: lock)
+
+      try WorkspaceRepositorySnapshotIO.stageForCommit(plan: plan, at: root)
+      try GitCommandRunner.commit(at: root, message: "Retry", author: author)
+      let saved = try WorkspaceRepositorySnapshotIO.loadSnapshot(fromRepositoryRoot: root, gitRevision: "HEAD")
+      XCTAssertEqual(saved.translationValues.first?.value, text)
+      XCTAssertThrowsError(try WorkspaceRepositorySnapshotIO.stageForCommit(plan: plan, at: root)) {
+        guard case GitCommandError.nothingToCommit = $0 else { return XCTFail("Unexpected error: \($0)") }
+      }
+    }
+    XCTAssertEqual(try GitCommandRunner.run(in: root, arguments: ["rev-list", "--count", "HEAD"]), "2")
+  }
+
   func testIncomingDeletionAndIndependentLocalTranslation() throws {
     let result = try WorkspaceSnapshotMerger.merge(base: snapshot("Pay", retired: true),
       local: snapshot("Payer", retired: true), remote: snapshot("Pay", retired: false))
