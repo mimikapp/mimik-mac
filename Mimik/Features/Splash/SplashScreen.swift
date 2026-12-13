@@ -17,8 +17,10 @@ struct SplashScreen: View {
         Spacer()
         Image(Assets.Images.logo)
           .resizable()
+          .interpolation(.high)
           .scaledToFit()
           .frame(width: 150, height: 150)
+          .background(Color.white)
         
         Text(Constants.appName)
           .font(.title)
@@ -35,7 +37,9 @@ struct SplashScreen: View {
       }
       Spacer()
     }
-    .background(.white)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(Color.white)
+    .ignoresSafeArea()
     .onAppear {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
 //      DispatchQueue.main.async {

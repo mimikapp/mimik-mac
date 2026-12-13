@@ -98,7 +98,7 @@ struct AppTranslationImportSection: View {
       }
 
       Snackbar(text: "Imported successfully", show: showImportedToast)
-    }
+    }.padding(.top, 8)
   }
 
   @ViewBuilder

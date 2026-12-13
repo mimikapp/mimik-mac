@@ -254,7 +254,7 @@ final class WorkspaceSnapshotLocalDataSource: @unchecked Sendable {
         throw WorkspaceSnapshotError.importFailed("Workspace not found.")
       }
 
-      try Self.deleteWorkspaceContent(workspaceId: workspaceId, in: context)
+      try WorkspaceLocalDataSource.deleteWorkspaceContent(workspaceId: workspaceId, in: context)
 
       workspace.name = snapshot.workspace.name
       workspace.desc = snapshot.workspace.description
@@ -330,36 +330,6 @@ final class WorkspaceSnapshotLocalDataSource: @unchecked Sendable {
       throw WorkspaceSnapshotError.importFailed("Couldn't apply the repository backup to this workspace.")
     }
     return dto
-  }
-
-  private static func deleteWorkspaceContent(
-    workspaceId: UUID,
-    in context: NSManagedObjectContext
-  ) throws {
-    let keysRequest = NSFetchRequest<TranslationKeyEntity>(entityName: "TranslationKeyEntity")
-    keysRequest.predicate = NSPredicate(format: "workspaceId == %@", workspaceId as CVarArg)
-    let keys = try context.fetch(keysRequest)
-    let keyIds = keys.compactMap(\.id)
-
-    if !keyIds.isEmpty {
-      let valuesRequest = NSFetchRequest<TranslationValueEntity>(entityName: "TranslationValueEntity")
-      valuesRequest.predicate = NSPredicate(format: "keyId IN %@", keyIds)
-      try context.fetch(valuesRequest).forEach { context.delete($0) }
-    }
-
-    keys.forEach { context.delete($0) }
-
-    let groupsRequest = NSFetchRequest<TranslationGroupEntity>(entityName: "TranslationGroupEntity")
-    groupsRequest.predicate = NSPredicate(format: "workspaceId == %@", workspaceId as CVarArg)
-    try context.fetch(groupsRequest).forEach { context.delete($0) }
-
-    let appsRequest = NSFetchRequest<AppEntity>(entityName: "AppEntity")
-    appsRequest.predicate = NSPredicate(format: "workspaceId == %@", workspaceId as CVarArg)
-    try context.fetch(appsRequest).forEach { context.delete($0) }
-
-    let langsRequest = NSFetchRequest<WorkspaceLangEntity>(entityName: "WorkspaceLangEntity")
-    langsRequest.predicate = NSPredicate(format: "workspaceId == %@", workspaceId as CVarArg)
-    try context.fetch(langsRequest).forEach { context.delete($0) }
   }
 
   private static func sortGroupsForInsert(

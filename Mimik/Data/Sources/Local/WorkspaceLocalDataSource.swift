@@ -60,18 +60,63 @@ final class WorkspaceLocalDataSource {
   }
 
   func delete(id: UUID) async throws {
-    let request = _fetchOneByIdRequest(id: id)
-    
-    try await context.perform {
-      [weak context] in
-      
-      if let object = try context?.fetch(request).first {
-        context?.delete(object)
-        try context?.save()
+    try await context.perform { [context] in
+      let request = self._fetchOneByIdRequest(id: id)
+      guard let workspace = try context.fetch(request).first else { return }
+
+      // A failed save must undo this deletion without discarding other pending edits.
+      context.processPendingChanges()
+      let originalUndoManager = context.undoManager
+      let deletionUndo = UndoManager()
+      deletionUndo.groupsByEvent = false
+      context.undoManager = deletionUndo
+      defer { context.undoManager = originalUndoManager }
+      deletionUndo.beginUndoGrouping()
+      do {
+        try Self.deleteWorkspaceContent(workspaceId: id, in: context)
+        context.delete(workspace)
+        context.processPendingChanges()
+        try context.save()
+        deletionUndo.endUndoGrouping()
+      } catch {
+        context.processPendingChanges()
+        deletionUndo.endUndoGrouping()
+        deletionUndo.undo()
+        throw error
       }
     }
   }
   
+  static func deleteWorkspaceContent(
+    workspaceId: UUID,
+    in context: NSManagedObjectContext
+  ) throws {
+    let keysRequest = NSFetchRequest<TranslationKeyEntity>(entityName: "TranslationKeyEntity")
+    keysRequest.predicate = NSPredicate(format: "workspaceId == %@", workspaceId as CVarArg)
+    let keys = try context.fetch(keysRequest)
+    let keyIds = keys.compactMap(\.id)
+
+    if !keyIds.isEmpty {
+      let valuesRequest = NSFetchRequest<TranslationValueEntity>(entityName: "TranslationValueEntity")
+      valuesRequest.predicate = NSPredicate(format: "keyId IN %@", keyIds)
+      try context.fetch(valuesRequest).forEach { context.delete($0) }
+    }
+
+    keys.forEach { context.delete($0) }
+
+    let groupsRequest = NSFetchRequest<TranslationGroupEntity>(entityName: "TranslationGroupEntity")
+    groupsRequest.predicate = NSPredicate(format: "workspaceId == %@", workspaceId as CVarArg)
+    try context.fetch(groupsRequest).forEach { context.delete($0) }
+
+    let appsRequest = NSFetchRequest<AppEntity>(entityName: "AppEntity")
+    appsRequest.predicate = NSPredicate(format: "workspaceId == %@", workspaceId as CVarArg)
+    try context.fetch(appsRequest).forEach { context.delete($0) }
+
+    let langsRequest = NSFetchRequest<WorkspaceLangEntity>(entityName: "WorkspaceLangEntity")
+    langsRequest.predicate = NSPredicate(format: "workspaceId == %@", workspaceId as CVarArg)
+    try context.fetch(langsRequest).forEach { context.delete($0) }
+  }
+
   func saveAccessTime(id: UUID) async throws {
     let doc = try context.fetch(_fetchOneByIdRequest(id: id)).first
 

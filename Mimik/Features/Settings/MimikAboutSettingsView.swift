@@ -9,6 +9,7 @@ import SwiftUI
 struct MimikAboutSettingsView: View {
   @State private var checkState: ViewState<AppUpdateCheckResult> = .idle()
   @State private var showReportIssueSheet = false
+  @State private var showTermsSheet = false
 
   private let updateChecker = GitHubUpdateCheckUsecase()
 
@@ -83,6 +84,18 @@ struct MimikAboutSettingsView: View {
         }
       }
 
+      Section("Legal") {
+        if let accepted = MimikTermsPreferences.acceptedVersion {
+          LabeledContent("Terms accepted") {
+            Text(accepted)
+              .foregroundStyle(.secondary)
+          }
+        }
+        Button("View Terms of Use…") {
+          showTermsSheet = true
+        }
+      }
+
       Section("Feedback") {
         Text("Bug reports open as GitHub issues with your Mimik version and macOS details attached.")
           .font(.caption)
@@ -103,6 +116,9 @@ struct MimikAboutSettingsView: View {
     .formStyle(.grouped)
     .sheet(isPresented: $showReportIssueSheet) {
       MimikReportIssueSheet()
+    }
+    .sheet(isPresented: $showTermsSheet) {
+      TermsReviewSheet()
     }
     .frame(minWidth: 480, minHeight: 440)
     .padding()

@@ -18,9 +18,8 @@ struct MimikApp: App {
 
   var body: some Scene {
     Window("Mimik", id: "main") {
-      AppNavigationView()
+      MimikRootView()
         .environmentObject(navRouter)
-        .mimikIssueReporting()
     }
     .commands {
       CommandGroup(replacing: .newItem) { }
