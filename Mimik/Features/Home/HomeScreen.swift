@@ -125,14 +125,14 @@ struct HomeScreen: View {
           Text("No items found.")
             .padding(.top, 16)
             .padding(.bottom, 16)
-          HFlow(alignment: .firstTextBaseline, spacing: 16) {
+          HFlow(alignment: .top, spacing: 16) {
             AddAppCardView(action: onAddWorkspace)
             ImportWorkspaceCardView(action: onImportWorkspace, loading: isImporting)
           }
         }
       } else {
         HStack {
-          HFlow(alignment: .firstTextBaseline, spacing: 16) {
+          HFlow(alignment: .top, spacing: 16) {
             ForEach(items, id: \.self) { item in
               WorkspaceCardView(data: item, showLastAccessed: true) { _ in
                 router.push(to: .workspace(.detail(id: item.id)))
