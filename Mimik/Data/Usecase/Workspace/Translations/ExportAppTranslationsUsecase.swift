@@ -64,6 +64,17 @@ enum TranslationExportFormat: String, CaseIterable, Identifiable {
   }
 }
 
+enum AppTranslationExportError: LocalizedError, Equatable {
+  case conflictingPath(String)
+
+  var errorDescription: String? {
+    switch self {
+    case .conflictingPath(let path):
+      return "Translation export contains conflicting keys at \(path). Rename one key or group before exporting."
+    }
+  }
+}
+
 /// Renders every key an app isn't excluded from - across every group in its
 /// workspace, not just one - as a single-language export file. A key's
 /// place in the group tree becomes part of its exported identity: a key
@@ -115,6 +126,8 @@ class ExportAppTranslationsUsecase {
       }
       .sorted { $0.path.joined(separator: "_") < $1.path.joined(separator: "_") }
 
+    try Self.validate(entries: entries, format: format)
+
     switch format {
       case .xml:
         return Self.renderXML(entries: entries)
@@ -134,6 +147,37 @@ class ExportAppTranslationsUsecase {
     }
     lines.append("</resources>")
     return lines.joined(separator: "\n")
+  }
+
+  static func validate(entries: [(path: [String], value: String)], format: TranslationExportFormat) throws {
+    var seen = Set<String>()
+    for entry in entries {
+      let renderedPath: String
+      switch format {
+      case .xml:
+        renderedPath = AppTranslationPathing.androidResourceName(from: entry.path)
+      case .strings:
+        renderedPath = entry.path.map(escapeAppleStrings).joined(separator: ".")
+      case .json:
+        renderedPath = entry.path.joined(separator: "\u{1F}")
+      }
+      guard seen.insert(renderedPath).inserted else {
+        throw AppTranslationExportError.conflictingPath(entry.path.joined(separator: " › "))
+      }
+    }
+
+    guard format == .json else { return }
+    for index in entries.indices {
+      for otherIndex in entries.indices where index != otherIndex {
+        let path = entries[index].path
+        let otherPath = entries[otherIndex].path
+        if path.count < otherPath.count,
+           Array(otherPath.prefix(path.count)) == path
+        {
+          throw AppTranslationExportError.conflictingPath(entries[index].path.joined(separator: " › "))
+        }
+      }
+    }
   }
 
   private static func renderJSON(entries: [(path: [String], value: String)]) -> String {
@@ -175,7 +219,7 @@ class ExportAppTranslationsUsecase {
   private static func renderAppleStrings(entries: [(path: [String], value: String)]) -> String {
     var lines: [String] = []
     for entry in entries {
-      let key = entry.path.joined(separator: ".")
+      let key = entry.path.map(escapeAppleStrings).joined(separator: ".")
       let value = escapeAppleStrings(entry.value)
       lines.append("\"\(key)\" = \"\(value)\";")
     }
