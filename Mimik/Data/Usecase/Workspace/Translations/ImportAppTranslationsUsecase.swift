@@ -25,6 +25,7 @@ class ImportAppTranslationsUsecase {
   func prepare(
     workspaceId: UUID,
     lang: String,
+    defaultLang: String? = nil,
     format: TranslationExportFormat,
     content: String
   ) async throws -> AppTranslationImportPlan {
@@ -110,6 +111,7 @@ class ImportAppTranslationsUsecase {
     return AppTranslationImportPlan(
       workspaceId: workspaceId,
       lang: lang,
+      isDefaultLanguage: defaultLang == lang,
       format: format,
       apps: appOptions,
       rows: rows
@@ -184,7 +186,7 @@ class ImportAppTranslationsUsecase {
           lang: plan.lang,
           value: row.importedValue,
           translatedBy: Self.importProvenance,
-          appId: target.appId
+          appId: plan.isDefaultLanguage ? nil : target.appId
         )
         applied += 1
       }

@@ -159,6 +159,7 @@ struct AppTranslationImportSection: View {
           let plan = try await importUsecase.prepare(
             workspaceId: workspaceId,
             lang: lang,
+            defaultLang: defaultLang,
             format: selectedFormat,
             content: content
           )

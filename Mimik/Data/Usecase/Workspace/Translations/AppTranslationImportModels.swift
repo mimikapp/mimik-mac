@@ -71,6 +71,7 @@ struct AppTranslationImportRow: Identifiable, Equatable {
 struct AppTranslationImportPlan: Equatable {
   let workspaceId: UUID
   let lang: String
+  let isDefaultLanguage: Bool
   let format: TranslationExportFormat
   var apps: [AppTranslationImportAppOption]
   var rows: [AppTranslationImportRow]
@@ -78,6 +79,24 @@ struct AppTranslationImportPlan: Equatable {
   /// A key can be unmatched or excluded while the app still needs a visible,
   /// editable selection state in the review screen.
   var selectedAppIds: Set<UUID>? = nil
+
+  init(
+    workspaceId: UUID,
+    lang: String,
+    isDefaultLanguage: Bool = false,
+    format: TranslationExportFormat,
+    apps: [AppTranslationImportAppOption],
+    rows: [AppTranslationImportRow],
+    selectedAppIds: Set<UUID>? = nil
+  ) {
+    self.workspaceId = workspaceId
+    self.lang = lang
+    self.isDefaultLanguage = isDefaultLanguage
+    self.format = format
+    self.apps = apps
+    self.rows = rows
+    self.selectedAppIds = selectedAppIds
+  }
 
   func shouldApply(_ target: AppTranslationImportTarget) -> Bool {
     guard target.isSelected else { return false }
