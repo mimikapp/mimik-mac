@@ -338,7 +338,26 @@ enum WorkspaceRepositorySnapshotIO {
 
   private static func hashEncoded<T: Encodable>(_ value: T) throws -> String {
     let data = try WorkspaceSnapshotCodec.encodeValue(value)
-    return WorkspaceContentFingerprint.sha256Hex(data)
+    guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+      return WorkspaceContentFingerprint.sha256Hex(data)
+    }
+    removeBookkeepingFields(from: &object)
+    let normalized = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+    return WorkspaceContentFingerprint.sha256Hex(normalized)
+  }
+
+  private static func removeBookkeepingFields(from object: inout [String: Any]) {
+    object.removeValue(forKey: "updatedAt")
+    object.removeValue(forKey: "lastAccessed")
+    for key in object.keys {
+      if var child = object[key] as? [String: Any] {
+        removeBookkeepingFields(from: &child)
+        object[key] = child
+      } else if var children = object[key] as? [[String: Any]] {
+        for index in children.indices { removeBookkeepingFields(from: &children[index]) }
+        object[key] = children
+      }
+    }
   }
 
   private static func diskMatchesPlan(_ plan: RepositorySnapshotPlan, repoRoot: URL) -> Bool {
@@ -352,11 +371,21 @@ enum WorkspaceRepositorySnapshotIO {
     for (relativePath, expectedHash) in plan.fileHashes {
       let url = mimikRoot.appendingPathComponent(relativePath)
       guard let data = try? Data(contentsOf: url) else { return false }
-      if WorkspaceContentFingerprint.sha256Hex(data) != expectedHash {
+      if (try? hashEncodedData(data)) != expectedHash {
         return false
       }
     }
     return true
+  }
+
+  private static func hashEncodedData(_ data: Data) throws -> String {
+    guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+      return WorkspaceContentFingerprint.sha256Hex(data)
+    }
+    removeBookkeepingFields(from: &object)
+    return WorkspaceContentFingerprint.sha256Hex(
+      try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+    )
   }
 
   private static func writeEntityFiles<T: Encodable>(

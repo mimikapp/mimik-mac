@@ -37,7 +37,7 @@ class ImportAppTranslationsUsecase {
     let (allKeys, allGroups, apps) = try await (keysTask, groupsTask, appsTask)
 
     let groupsById = Dictionary(uniqueKeysWithValues: allGroups.map { ($0.id, $0) })
-    let index = PathIndex(keys: allKeys, groupsById: groupsById)
+    let index = try PathIndex(keys: allKeys, groupsById: groupsById)
 
     let values = try await repo.fetchValues(forKeyIds: allKeys.map(\.id))
       .filter { $0.lang == lang }
@@ -254,13 +254,18 @@ private struct PathIndex {
   private let bySegments: [[String]: TranslationKeyDTO]
   private let byAndroidName: [String: TranslationKeyDTO]
 
-  init(keys: [TranslationKeyDTO], groupsById: [UUID: TranslationGroupDTO]) {
+  init(keys: [TranslationKeyDTO], groupsById: [UUID: TranslationGroupDTO]) throws {
     var bySegments: [[String]: TranslationKeyDTO] = [:]
     var byAndroidName: [String: TranslationKeyDTO] = [:]
     for key in keys {
       let path = AppTranslationPathing.fullPath(for: key, groupsById: groupsById)
-      bySegments[path] = key
-      byAndroidName[AppTranslationPathing.androidResourceName(from: path)] = key
+      guard bySegments.updateValue(key, forKey: path) == nil else {
+        throw AppTranslationImportError.invalidFile("The file maps to duplicate translation path \(AppTranslationPathing.displayPath(path)).")
+      }
+      let androidName = AppTranslationPathing.androidResourceName(from: path)
+      guard byAndroidName.updateValue(key, forKey: androidName) == nil else {
+        throw AppTranslationImportError.invalidFile("The workspace contains duplicate Android resource name \(androidName).")
+      }
     }
     self.bySegments = bySegments
     self.byAndroidName = byAndroidName
