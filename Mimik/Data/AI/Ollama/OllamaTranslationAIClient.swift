@@ -15,7 +15,11 @@ final class OllamaTranslationAIClient: TranslationAIClient, @unchecked Sendable 
   func listModels() async throws -> [String] {
     let base = try baseURL()
     let url = base.appendingPathComponent("api/tags")
-    let data = try await data(for: URLRequest(url: url))
+    let data = try await TranslationAIHTTPClient.data(
+      for: URLRequest(url: url),
+      provider: .ollama,
+      session: session
+    )
     let decoded = try JSONDecoder().decode(OllamaTagsResponse.self, from: data)
     return decoded.models.map(\.name).sorted()
   }
@@ -45,54 +49,22 @@ final class OllamaTranslationAIClient: TranslationAIClient, @unchecked Sendable 
     )
     urlRequest.httpBody = try JSONEncoder().encode(body)
 
-    let data = try await data(for: urlRequest)
+    let data = try await TranslationAIHTTPClient.data(
+      for: urlRequest,
+      provider: .ollama,
+      session: session
+    )
     let decoded = try JSONDecoder().decode(OllamaChatResponse.self, from: data)
-    let text = sanitizeModelOutput(decoded.message.content)
+    let text = TranslationAIModelOutputSanitizer.sanitize(decoded.message.content)
     guard !text.isEmpty else { throw TranslationAIError.emptyModelResponse }
     return text
   }
 
   private func baseURL() throws -> URL {
     guard let url = MimikTranslationAIPreferences.normalizedOllamaBaseURL() else {
-      throw TranslationAIError.invalidBaseURL
+      throw TranslationAIError.invalidBaseURL("Ollama")
     }
     return url
   }
 
-  private func data(for request: URLRequest) async throws -> Data {
-    do {
-      let (data, response) = try await session.data(for: request)
-      guard let http = response as? HTTPURLResponse else {
-        throw TranslationAIError.decodingFailed
-      }
-      guard (200 ... 299).contains(http.statusCode) else {
-        let body = String(data: data, encoding: .utf8) ?? ""
-        throw TranslationAIError.httpStatus(http.statusCode, body: body)
-      }
-      return data
-    } catch let error as TranslationAIError {
-      throw error
-    } catch {
-      throw TranslationAIError.transport(error)
-    }
-  }
-
-  private func sanitizeModelOutput(_ raw: String) -> String {
-    var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-    if text.hasPrefix("```") {
-      let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
-      if lines.count >= 2 {
-        let inner = lines.dropFirst().drop(while: { $0.isEmpty })
-        if let last = inner.last, last.hasPrefix("```") {
-          text = inner.dropLast().joined(separator: "\n")
-        } else {
-          text = inner.joined(separator: "\n")
-        }
-      }
-    }
-    if text.hasPrefix("\""), text.hasSuffix("\""), text.count >= 2 {
-      text = String(text.dropFirst().dropLast())
-    }
-    return text.trimmingCharacters(in: .whitespacesAndNewlines)
-  }
 }

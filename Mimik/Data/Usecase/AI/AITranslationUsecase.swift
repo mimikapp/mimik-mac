@@ -39,13 +39,22 @@ final class AITranslationUsecase {
   }
 
   func listAvailableModels() async throws -> [String] {
-    guard MimikTranslationAIPreferences.isEnabled else {
-      throw TranslationAIError.notConfigured
-    }
-    guard MimikTranslationAIPreferences.normalizedOllamaBaseURL() != nil else {
-      throw TranslationAIError.invalidBaseURL
-    }
+    try ensureConfigured()
     return try await client.listModels()
+  }
+
+  func testTranslateSample() async throws -> String {
+    try ensureConfigured()
+    return try await client.translate(
+      TranslationAIRequest(
+        sourceText: "Hello",
+        sourceLanguageName: "English",
+        sourceLanguageCode: "en",
+        targetLanguageName: "Spanish",
+        targetLanguageCode: "es",
+        keyName: "greeting"
+      )
+    )
   }
 
   /// Fills in-memory strings for one key; does not persist.
@@ -171,9 +180,15 @@ final class AITranslationUsecase {
   private func currentProvenanceJSON() -> String {
     switch MimikTranslationAIPreferences.provider {
       case .ollama:
-        return TranslationProvenance.ollama(
-          model: MimikTranslationAIPreferences.ollamaModel
-        ).jsonString()
+        return TranslationProvenance.ollama(model: MimikTranslationAIPreferences.ollamaModel).jsonString()
+      case .openAI:
+        return TranslationProvenance.openAI(model: MimikTranslationAIPreferences.openAIModel).jsonString()
+      case .anthropic:
+        return TranslationProvenance.anthropic(model: MimikTranslationAIPreferences.anthropicModel).jsonString()
+      case .cursor:
+        return TranslationProvenance.cursor(model: MimikTranslationAIPreferences.cursorModel).jsonString()
+      case .gemini:
+        return TranslationProvenance.gemini(model: MimikTranslationAIPreferences.geminiModel).jsonString()
     }
   }
 

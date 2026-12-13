@@ -186,7 +186,7 @@ struct WSDashboardScreen: View {
       statusChip(
         title: "AI translate",
         on: stats.aiTranslateConfigured,
-        onLabel: "Ollama ready",
+        onLabel: "Translation AI ready",
         offLabel: "Configure in Settings"
       )
     }

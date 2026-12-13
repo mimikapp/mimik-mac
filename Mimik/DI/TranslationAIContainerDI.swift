@@ -7,7 +7,7 @@ import FactoryKit
 
 extension Container {
   var translationAIClient: Factory<TranslationAIClient> {
-    self { OllamaTranslationAIClient() }
+    self { TranslationAIClientRouter() }
       .scope(.singleton)
   }
 

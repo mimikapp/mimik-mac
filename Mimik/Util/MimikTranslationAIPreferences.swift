@@ -8,24 +8,74 @@ import Foundation
 /// App-wide translation AI settings (not per workspace).
 enum MimikTranslationAIPreferences {
   static let defaultOllamaBaseURL = "http://127.0.0.1:11434"
+  static let defaultOpenAIBaseURL = "https://api.openai.com/v1"
+  static let defaultCursorBaseURL = "https://api.openai.com/v1"
+  static let defaultOpenAIModel = "gpt-4o-mini"
+  static let defaultAnthropicModel = "claude-sonnet-4-20250514"
+  static let defaultCursorModel = "gpt-4o-mini"
+  static let defaultGeminiModel = "gemini-2.0-flash"
   static let translationTemperature: Double = 0
 
   private static let enabledKey = "mimik.translationAI.enabled"
   private static let providerKey = "mimik.translationAI.provider"
   private static let ollamaBaseURLKey = "mimik.translationAI.ollama.baseURL"
   private static let ollamaModelKey = "mimik.translationAI.ollama.model"
+  private static let openAIModelKey = "mimik.translationAI.openai.model"
+  private static let anthropicModelKey = "mimik.translationAI.anthropic.model"
+  private static let cursorModelKey = "mimik.translationAI.cursor.model"
+  private static let cursorBaseURLKey = "mimik.translationAI.cursor.baseURL"
+  private static let geminiModelKey = "mimik.translationAI.gemini.model"
+  private static let cursorAllowsCustomAPIHostKey = "mimik.translationAI.cursor.allowCustomAPIHost"
 
   enum Provider: String, CaseIterable, Identifiable {
     case ollama
+    case openAI
+    case anthropic
+    case cursor
+    case gemini
 
     var id: String { rawValue }
 
     var displayName: String {
       switch self {
-        case .ollama:
-          return "Ollama (local)"
+      case .ollama: return "Ollama (local)"
+      case .openAI: return "ChatGPT (OpenAI)"
+      case .anthropic: return "Claude (Anthropic)"
+      case .cursor: return "Cursor"
+      case .gemini: return "Gemini (Google)"
       }
     }
+
+    var settingsSectionTitle: String {
+      switch self {
+      case .ollama: return "Ollama"
+      case .openAI: return "ChatGPT"
+      case .anthropic: return "Claude"
+      case .cursor: return "Cursor"
+      case .gemini: return "Gemini"
+      }
+    }
+
+    /// What leaves the device when this provider is selected (for Settings privacy copy).
+    var privacyNotice: String {
+      switch self {
+      case .ollama:
+        return "Strings you translate are sent to your Ollama server (default: this Mac at 127.0.0.1). Nothing goes to Mimik's servers."
+      case .openAI:
+        return "Strings, language codes, and key names are sent to OpenAI (api.openai.com) under their terms."
+      case .anthropic:
+        return "Strings, language codes, and key names are sent to Anthropic (api.anthropic.com) under their terms."
+      case .cursor:
+        return "Strings, language codes, and key names are sent to the HTTPS API host you configure (approved hosts by default). Custom hosts require an explicit opt-in in Settings."
+      case .gemini:
+        return "Strings, language codes, and key names are sent to Google (generativelanguage.googleapis.com) under Google's terms."
+      }
+    }
+  }
+
+  static var cursorAllowsCustomAPIHost: Bool {
+    get { UserDefaults.standard.bool(forKey: cursorAllowsCustomAPIHostKey) }
+    set { UserDefaults.standard.set(newValue, forKey: cursorAllowsCustomAPIHostKey) }
   }
 
   static var isEnabled: Bool {
@@ -57,24 +107,103 @@ enum MimikTranslationAIPreferences {
     set { UserDefaults.standard.set(newValue, forKey: ollamaModelKey) }
   }
 
+  static var openAIModel: String {
+    get {
+      let stored = UserDefaults.standard.string(forKey: openAIModelKey) ?? ""
+      let trimmed = stored.trimmingCharacters(in: .whitespacesAndNewlines)
+      return trimmed.isEmpty ? defaultOpenAIModel : trimmed
+    }
+    set { UserDefaults.standard.set(newValue, forKey: openAIModelKey) }
+  }
+
+  static var anthropicModel: String {
+    get {
+      let stored = UserDefaults.standard.string(forKey: anthropicModelKey) ?? ""
+      let trimmed = stored.trimmingCharacters(in: .whitespacesAndNewlines)
+      return trimmed.isEmpty ? defaultAnthropicModel : trimmed
+    }
+    set { UserDefaults.standard.set(newValue, forKey: anthropicModelKey) }
+  }
+
+  static var cursorModel: String {
+    get {
+      let stored = UserDefaults.standard.string(forKey: cursorModelKey) ?? ""
+      let trimmed = stored.trimmingCharacters(in: .whitespacesAndNewlines)
+      return trimmed.isEmpty ? defaultCursorModel : trimmed
+    }
+    set { UserDefaults.standard.set(newValue, forKey: cursorModelKey) }
+  }
+
+  static var cursorBaseURL: String {
+    get {
+      let stored = UserDefaults.standard.string(forKey: cursorBaseURLKey) ?? ""
+      let trimmed = stored.trimmingCharacters(in: .whitespacesAndNewlines)
+      return trimmed.isEmpty ? defaultCursorBaseURL : trimmed
+    }
+    set { UserDefaults.standard.set(newValue, forKey: cursorBaseURLKey) }
+  }
+
+  static var geminiModel: String {
+    get {
+      let stored = UserDefaults.standard.string(forKey: geminiModelKey) ?? ""
+      let trimmed = stored.trimmingCharacters(in: .whitespacesAndNewlines)
+      return trimmed.isEmpty ? defaultGeminiModel : trimmed
+    }
+    set { UserDefaults.standard.set(newValue, forKey: geminiModelKey) }
+  }
+
   static var isConfigured: Bool {
     guard isEnabled else { return false }
     switch provider {
-      case .ollama:
-        return !ollamaModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    case .ollama:
+      return !ollamaModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    case .openAI:
+      return hasAPIKey(account: "openai.apiKey")
+        && !openAIModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    case .anthropic:
+      return hasAPIKey(account: "anthropic.apiKey")
+        && !anthropicModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    case .cursor:
+      return hasAPIKey(account: "cursor.apiKey")
+        && normalizedCursorBaseURL() != nil
+        && !cursorModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    case .gemini:
+      return hasAPIKey(account: "gemini.apiKey")
+        && !geminiModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
   }
 
+  static func hasAPIKey(account: String) -> Bool {
+    guard let key = MimikKeychain.get(account: account)?
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    else { return false }
+    return !key.isEmpty
+  }
+
   static func normalizedOllamaBaseURL() -> URL? {
-    let trimmed = ollamaBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+    normalizedHTTPBaseURL(ollamaBaseURL)
+  }
+
+  static func normalizedOpenAIBaseURL() -> URL? {
+    normalizedHTTPBaseURL(defaultOpenAIBaseURL)
+  }
+
+  static func normalizedCursorBaseURL() -> URL? {
+    normalizedHTTPBaseURL(cursorBaseURL)
+  }
+
+  private static func normalizedHTTPBaseURL(_ raw: String) -> URL? {
+    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
     var withScheme = trimmed
     if !withScheme.contains("://") {
-      withScheme = "http://\(withScheme)"
+      withScheme = "https://\(withScheme)"
     }
     guard var components = URLComponents(string: withScheme) else { return nil }
     if components.host == nil { return nil }
-    components.path = components.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    var path = components.path
+    while path.hasSuffix("/") { path.removeLast() }
+    components.path = path
     return components.url
   }
 }

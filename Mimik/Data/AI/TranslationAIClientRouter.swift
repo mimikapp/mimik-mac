@@ -1,0 +1,32 @@
+//
+//  TranslationAIClientRouter.swift
+//  Mimik
+//
+
+import Foundation
+
+/// Dispatches to the provider selected in app settings (fresh client per call).
+final class TranslationAIClientRouter: TranslationAIClient, @unchecked Sendable {
+  func listModels() async throws -> [String] {
+    try await client().listModels()
+  }
+
+  func translate(_ request: TranslationAIRequest) async throws -> String {
+    try await client().translate(request)
+  }
+
+  private func client() -> TranslationAIClient {
+    switch MimikTranslationAIPreferences.provider {
+    case .ollama:
+      return OllamaTranslationAIClient()
+    case .openAI:
+      return OpenAICompatibleTranslationAIClient(profile: .openAI)
+    case .anthropic:
+      return AnthropicTranslationAIClient()
+    case .cursor:
+      return OpenAICompatibleTranslationAIClient(profile: .cursor)
+    case .gemini:
+      return GeminiTranslationAIClient()
+    }
+  }
+}

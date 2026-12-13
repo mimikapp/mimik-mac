@@ -18,6 +18,23 @@ final class TranslationAISettingsViewModel {
   var provider: MimikTranslationAIPreferences.Provider = .ollama
   var ollamaBaseURL: String = MimikTranslationAIPreferences.defaultOllamaBaseURL
   var ollamaModel: String = ""
+  var openAIModel: String = MimikTranslationAIPreferences.defaultOpenAIModel
+  var anthropicModel: String = MimikTranslationAIPreferences.defaultAnthropicModel
+  var cursorModel: String = MimikTranslationAIPreferences.defaultCursorModel
+  var cursorBaseURL: String = MimikTranslationAIPreferences.defaultCursorBaseURL
+  var geminiModel: String = MimikTranslationAIPreferences.defaultGeminiModel
+  var cursorAllowsCustomAPIHost: Bool = false
+
+  /// Typed API key material — cleared when leaving Settings; never loaded from Keychain into memory.
+  var openAIAPIKey: String = ""
+  var anthropicAPIKey: String = ""
+  var cursorAPIKey: String = ""
+  var geminiAPIKey: String = ""
+
+  var hasOpenAIAPIKey = false
+  var hasAnthropicAPIKey = false
+  var hasCursorAPIKey = false
+  var hasGeminiAPIKey = false
 
   var availableModels: [String] = []
   var modelsState: ViewState<String> = .idle()
@@ -29,6 +46,15 @@ final class TranslationAISettingsViewModel {
     provider = MimikTranslationAIPreferences.provider
     ollamaBaseURL = MimikTranslationAIPreferences.ollamaBaseURL
     ollamaModel = MimikTranslationAIPreferences.ollamaModel
+    openAIModel = MimikTranslationAIPreferences.openAIModel
+    anthropicModel = MimikTranslationAIPreferences.anthropicModel
+    cursorModel = MimikTranslationAIPreferences.cursorModel
+    cursorBaseURL = MimikTranslationAIPreferences.cursorBaseURL
+    geminiModel = MimikTranslationAIPreferences.geminiModel
+    cursorAllowsCustomAPIHost = MimikTranslationAIPreferences.cursorAllowsCustomAPIHost
+    refreshAPIKeyPresenceFlags()
+    clearSensitiveFieldsFromMemory()
+    availableModels = []
   }
 
   func persist() {
@@ -38,6 +64,30 @@ final class TranslationAISettingsViewModel {
       .trimmingCharacters(in: .whitespacesAndNewlines)
     MimikTranslationAIPreferences.ollamaModel = ollamaModel
       .trimmingCharacters(in: .whitespacesAndNewlines)
+    MimikTranslationAIPreferences.openAIModel = openAIModel
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    MimikTranslationAIPreferences.anthropicModel = anthropicModel
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    MimikTranslationAIPreferences.cursorModel = cursorModel
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    MimikTranslationAIPreferences.cursorBaseURL = cursorBaseURL
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    MimikTranslationAIPreferences.geminiModel = geminiModel
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    MimikTranslationAIPreferences.cursorAllowsCustomAPIHost = cursorAllowsCustomAPIHost
+
+    persistAPIKeyIfNeeded(openAIAPIKey, account: "openai.apiKey", hasFlag: \.hasOpenAIAPIKey)
+    persistAPIKeyIfNeeded(anthropicAPIKey, account: "anthropic.apiKey", hasFlag: \.hasAnthropicAPIKey)
+    persistAPIKeyIfNeeded(cursorAPIKey, account: "cursor.apiKey", hasFlag: \.hasCursorAPIKey)
+    persistAPIKeyIfNeeded(geminiAPIKey, account: "gemini.apiKey", hasFlag: \.hasGeminiAPIKey)
+    clearSensitiveFieldsFromMemory()
+  }
+
+  func clearSensitiveFieldsFromMemory() {
+    openAIAPIKey = ""
+    anthropicAPIKey = ""
+    cursorAPIKey = ""
+    geminiAPIKey = ""
   }
 
   func refreshModels() {
@@ -49,13 +99,10 @@ final class TranslationAISettingsViewModel {
         let models = try await aiUsecase.listAvailableModels()
         await MainActor.run {
           self.availableModels = models
-          if !models.contains(self.ollamaModel), let first = models.first {
-            self.ollamaModel = first
-            MimikTranslationAIPreferences.ollamaModel = first
-          }
+          self.syncModelSelection(from: models)
           self.modelsState = .idle()
           self.statusMessage = models.isEmpty
-            ? "Ollama responded but returned no models. Pull a model with `ollama pull <name>`."
+            ? emptyModelsMessage()
             : "Found \(models.count) model(s)."
         }
       } catch {
@@ -73,17 +120,7 @@ final class TranslationAISettingsViewModel {
     statusMessage = nil
     Task {
       do {
-        _ = try await aiUsecase.listAvailableModels()
-        let sample = try await OllamaTranslationAIClient().translate(
-          TranslationAIRequest(
-            sourceText: "Hello",
-            sourceLanguageName: "English",
-            sourceLanguageCode: "en",
-            targetLanguageName: "Spanish",
-            targetLanguageCode: "es",
-            keyName: "greeting"
-          )
-        )
+        let sample = try await aiUsecase.testTranslateSample()
         await MainActor.run {
           self.testState = .idle()
           self.statusMessage = "Connection OK. Sample: \"Hello\" → \"\(sample)\""
@@ -93,6 +130,70 @@ final class TranslationAISettingsViewModel {
           self.testState = .failure(error: error.localizedDescription)
         }
       }
+    }
+  }
+
+  var cursorHostRequiresCustomOptIn: Bool {
+    guard let url = MimikTranslationAIPreferences.normalizedCursorBaseURL() else { return false }
+    return !TranslationAIOutboundURLPolicy.isKnownCursorHost(url)
+  }
+
+  private func persistAPIKeyIfNeeded(
+    _ value: String,
+    account: String,
+    hasFlag: ReferenceWritableKeyPath<TranslationAISettingsViewModel, Bool>
+  ) {
+    let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return }
+    MimikKeychain.set(trimmed, account: account)
+    self[keyPath: hasFlag] = true
+  }
+
+  private func refreshAPIKeyPresenceFlags() {
+    hasOpenAIAPIKey = MimikTranslationAIPreferences.hasAPIKey(account: "openai.apiKey")
+    hasAnthropicAPIKey = MimikTranslationAIPreferences.hasAPIKey(account: "anthropic.apiKey")
+    hasCursorAPIKey = MimikTranslationAIPreferences.hasAPIKey(account: "cursor.apiKey")
+    hasGeminiAPIKey = MimikTranslationAIPreferences.hasAPIKey(account: "gemini.apiKey")
+  }
+
+  private func syncModelSelection(from models: [String]) {
+    switch provider {
+    case .ollama:
+      if !models.contains(ollamaModel), let first = models.first {
+        ollamaModel = first
+        MimikTranslationAIPreferences.ollamaModel = first
+      }
+    case .openAI:
+      if !models.contains(openAIModel), let first = models.first {
+        openAIModel = first
+        MimikTranslationAIPreferences.openAIModel = first
+      }
+    case .anthropic:
+      if !models.contains(anthropicModel), let first = models.first {
+        anthropicModel = first
+        MimikTranslationAIPreferences.anthropicModel = first
+      }
+    case .cursor:
+      if !models.contains(cursorModel), let first = models.first {
+        cursorModel = first
+        MimikTranslationAIPreferences.cursorModel = first
+      }
+    case .gemini:
+      if !models.contains(geminiModel), let first = models.first {
+        geminiModel = first
+        MimikTranslationAIPreferences.geminiModel = first
+      }
+    }
+  }
+
+  private func emptyModelsMessage() -> String {
+    switch provider {
+    case .ollama:
+      return "Ollama responded but returned no models. Pull a model with `ollama pull <name>`."
+    case .openAI, .gemini:
+      return "No models returned. Check your API key and billing."
+    case .anthropic, .cursor:
+      return "No models listed. Type a model ID manually."
     }
   }
 }

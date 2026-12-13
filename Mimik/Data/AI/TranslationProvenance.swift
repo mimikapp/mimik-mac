@@ -14,6 +14,22 @@ struct TranslationProvenance: Codable, Sendable {
     TranslationProvenance(provider: "ollama", model: model, name: "Ollama")
   }
 
+  static func openAI(model: String) -> TranslationProvenance {
+    TranslationProvenance(provider: "openai", model: model, name: "ChatGPT")
+  }
+
+  static func anthropic(model: String) -> TranslationProvenance {
+    TranslationProvenance(provider: "anthropic", model: model, name: "Claude")
+  }
+
+  static func cursor(model: String) -> TranslationProvenance {
+    TranslationProvenance(provider: "cursor", model: model, name: "Cursor")
+  }
+
+  static func gemini(model: String) -> TranslationProvenance {
+    TranslationProvenance(provider: "gemini", model: model, name: "Gemini")
+  }
+
   func jsonString() -> String {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys]
