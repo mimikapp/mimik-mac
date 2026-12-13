@@ -15,6 +15,20 @@ enum AITranslationFillMode: Sendable {
 struct AITranslationBatchResult: Sendable {
   let translatedCount: Int
   let skippedCount: Int
+  let provider: String
+  let model: String
+  let duration: TimeInterval
+}
+
+struct AITranslationPromptRecord: Identifiable, Sendable {
+  let id = UUID()
+  let key: String
+  let sourceLanguage: String
+  let targetLanguage: String
+  let prompt: String
+  let response: String?
+  let duration: TimeInterval
+  let status: String
 }
 
 final class AITranslationUsecase {
@@ -139,26 +153,69 @@ final class AITranslationUsecase {
       )
       translated += 1
     }
-    return AITranslationBatchResult(translatedCount: translated, skippedCount: skipped)
+    return AITranslationBatchResult(translatedCount: translated, skippedCount: skipped, provider: MimikTranslationAIPreferences.provider.displayName, model: modelName(), duration: 0)
   }
 
   /// All keys in `groupId` and nested subgroups.
   func translateAndSaveGroup(
     workspaceId: UUID,
     groupId: UUID,
-    mode: AITranslationFillMode
+    mode: AITranslationFillMode,
+    progress: ((Int, Int) -> Void)? = nil,
+    event: ((AITranslationPromptRecord) -> Void)? = nil
   ) async throws -> AITranslationBatchResult {
     try ensureConfigured()
     let keys = try await keysInGroupSubtree(workspaceId: workspaceId, groupId: groupId)
+    let startedAt = Date()
     var translated = 0
     var skipped = 0
-    for key in keys {
-      let result = try await translateAndSaveKey(workspaceId: workspaceId, key: key, mode: mode)
+    for (index, key) in keys.enumerated() {
+      try Task.checkCancellation()
+      let result = try await translateAndSaveKeyWithEvents(workspaceId: workspaceId, key: key, mode: mode, event: event)
       translated += result.translatedCount
       skipped += result.skippedCount
+      progress?(index + 1, keys.count)
     }
-    return AITranslationBatchResult(translatedCount: translated, skippedCount: skipped)
+    return AITranslationBatchResult(translatedCount: translated, skippedCount: skipped, provider: MimikTranslationAIPreferences.provider.displayName, model: modelName(), duration: Date().timeIntervalSince(startedAt))
   }
+
+  private func translateAndSaveKeyWithEvents(workspaceId: UUID, key: TranslationKeyDTO, mode: AITranslationFillMode, event: ((AITranslationPromptRecord) -> Void)? = nil) async throws -> AITranslationBatchResult {
+    try ensureConfigured()
+    let context = try await workspaceLanguageContext(workspaceId: workspaceId)
+    let values = try await valueUsecase.getValues(forKeyId: key.id)
+    let shared = Dictionary(values.filter { $0.appId == nil }.map { ($0.lang, $0.value) }, uniquingKeysWith: { _, latest in latest })
+    guard let source = shared[context.defaultLangCode], !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw TranslationAIError.emptySourceText }
+    var translated = 0; var skipped = 0
+    for lang in context.activeLangs where lang.code != context.defaultLangCode {
+      if mode == .missingOnly, !(shared[lang.code] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        skipped += 1
+        continue
+      }
+      let prompt = "Translate \(key.key) from \(context.defaultLangCode) to \(lang.code): \(source)"
+      let started = Date()
+      do {
+        let response = try await client.translate(TranslationAIRequest(sourceText: source, sourceLanguageName: context.name(for: context.defaultLangCode), sourceLanguageCode: context.defaultLangCode, targetLanguageName: context.name(for: lang.code), targetLanguageCode: lang.code, keyName: key.key))
+        _ = try await valueUsecase.save(keyId: key.id, lang: lang.code, value: response, translatedBy: currentProvenanceJSON())
+        translated += 1
+        event?(AITranslationPromptRecord(key: key.key, sourceLanguage: context.defaultLangCode, targetLanguage: lang.code, prompt: prompt, response: response, duration: Date().timeIntervalSince(started), status: "Completed"))
+      } catch {
+        event?(AITranslationPromptRecord(key: key.key, sourceLanguage: context.defaultLangCode, targetLanguage: lang.code, prompt: prompt, response: nil, duration: Date().timeIntervalSince(started), status: error.localizedDescription))
+        throw error
+      }
+    }
+    return AITranslationBatchResult(translatedCount: translated, skippedCount: skipped, provider: MimikTranslationAIPreferences.provider.displayName, model: modelName(), duration: 0)
+  }
+
+  private func modelName() -> String {
+    switch MimikTranslationAIPreferences.provider {
+    case .ollama: return MimikTranslationAIPreferences.ollamaModel
+    case .openAI: return MimikTranslationAIPreferences.openAIModel
+    case .anthropic: return MimikTranslationAIPreferences.anthropicModel
+    case .cursor: return MimikTranslationAIPreferences.cursorModel
+    case .gemini: return MimikTranslationAIPreferences.geminiModel
+    }
+  }
+
 
   // MARK: - Internals
 
@@ -213,6 +270,9 @@ final class AITranslationUsecase {
 
   private func keysInGroupSubtree(workspaceId: UUID, groupId: UUID) async throws -> [TranslationKeyDTO] {
     let groups = try await repo.fetchAllGroups(workspaceId: workspaceId)
+    if groups.first(where: { $0.id == groupId })?.key == DEFAULT_KEY_ROOT_TRANSLATION_GROUP {
+      return try await repo.fetchKeysByWorkspaceId(workspaceId: workspaceId)
+    }
     let subtreeGroupIds = descendantGroupIds(rootId: groupId, groups: groups)
     let allKeys = try await repo.fetchKeysByWorkspaceId(workspaceId: workspaceId)
     return allKeys.filter { key in

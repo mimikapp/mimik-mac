@@ -135,7 +135,7 @@ struct TranslationKeyRowView: View {
 
     isCopied = true
     Task {
-      try? await Task.sleep(for: .seconds(1.2))
+      try? await Task.sleep(nanoseconds: 1_200_000_000)
       await MainActor.run { isCopied = false }
     }
   }

@@ -38,6 +38,13 @@ class TrslnGroupDetailViewModel {
   var activeLanguages: [WSLangDTO] = []
   var defaultLang: String = ""
   var bulkAITranslateResult: ViewState<String> = .idle()
+  var bulkAITranslateProgress: (completed: Int, total: Int)?
+  var bulkAITranslateStartedAt: Date?
+  var bulkAITranslateHistory: [AITranslationPromptRecord] = []
+  private var bulkAITranslateTask: Task<Void, Never>?
+  private var bulkAIJobID = UUID()
+  var bulkAIProvider = ""
+  var bulkAIModel = ""
 
   /// Loads the direct subgroups and keys that live inside `groupId`, plus
   /// enough language/value data to show each key's default-language
@@ -111,6 +118,7 @@ class TrslnGroupDetailViewModel {
           defaultLang = workspace.defLang
         }
       } catch {
+        if Task.isCancelled { return }
         await MainActor.run {
           childGroups = .failure(error: "Failed to load subgroups for this group")
           keys = .failure(error: "Failed to load keys for this group")
@@ -132,24 +140,58 @@ class TrslnGroupDetailViewModel {
     mode: AITranslationFillMode
   ) {
     bulkAITranslateResult = .loading()
-    Task {
+    let jobID = UUID()
+    bulkAIJobID = jobID
+    bulkAIProvider = MimikTranslationAIPreferences.provider.displayName
+    switch MimikTranslationAIPreferences.provider {
+    case .ollama: bulkAIModel = MimikTranslationAIPreferences.ollamaModel
+    case .openAI: bulkAIModel = MimikTranslationAIPreferences.openAIModel
+    case .anthropic: bulkAIModel = MimikTranslationAIPreferences.anthropicModel
+    case .cursor: bulkAIModel = MimikTranslationAIPreferences.cursorModel
+    case .gemini: bulkAIModel = MimikTranslationAIPreferences.geminiModel
+    }
+    bulkAITranslateProgress = (0, 0)
+    bulkAITranslateStartedAt = Date()
+    bulkAITranslateHistory = []
+    bulkAITranslateTask?.cancel()
+    bulkAITranslateTask = Task { [weak self] in
+      guard let strongSelf = self else { return }
       do {
-        let result = try await aiTranslationUsecase.translateAndSaveGroup(
+        let result = try await strongSelf.aiTranslationUsecase.translateAndSaveGroup(
           workspaceId: workspaceId,
           groupId: groupId,
           mode: mode
+          , progress: { [weak self] completed, total in
+            Task { @MainActor in
+              guard let self, self.bulkAIJobID == jobID, self.bulkAITranslateResult.loading else { return }
+              self.bulkAITranslateProgress = (completed, total)
+            }
+          }
+          , event: { [weak self] record in
+            Task { @MainActor in
+              guard let self, self.bulkAIJobID == jobID else { return }
+              self.bulkAITranslateHistory.append(record)
+            }
+          }
         )
         await MainActor.run {
-          bulkAITranslateResult = .success(
-            data: "Translated \(result.translatedCount) string(s). Skipped \(result.skippedCount)."
+          guard strongSelf.bulkAIJobID == jobID, !Task.isCancelled else { return }
+          strongSelf.bulkAITranslateResult = .success(
+            data: "Translated \(result.translatedCount) string(s). Skipped \(result.skippedCount). Provider: \(result.provider) · Model: \(result.model) · Duration: \(Self.formatDuration(result.duration))"
           )
+          strongSelf.bulkAITranslateProgress = nil
+          strongSelf.bulkAITranslateStartedAt = nil
         }
-        load(groupId: groupId, workspaceId: workspaceId)
+        strongSelf.load(groupId: groupId, workspaceId: workspaceId)
       } catch {
+        if Task.isCancelled { return }
         await MainActor.run {
-          bulkAITranslateResult = .failure(
+          guard strongSelf.bulkAIJobID == jobID else { return }
+          strongSelf.bulkAITranslateResult = .failure(
             error: (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
           )
+          strongSelf.bulkAITranslateProgress = nil
+          strongSelf.bulkAITranslateStartedAt = nil
         }
       }
     }
@@ -159,10 +201,23 @@ class TrslnGroupDetailViewModel {
     Task {
       do {
         try await detailUsecase.deleteKey(id: key.id)
-        load(groupId: groupId, workspaceId: workspaceId)
+        self.load(groupId: groupId, workspaceId: workspaceId)
       } catch {
         // The list remains intact; the next reload will surface any server error.
       }
     }
+  }
+
+  func cancelBulkTranslate() {
+    bulkAIJobID = UUID()
+    bulkAITranslateTask?.cancel()
+    bulkAITranslateTask = nil
+    bulkAITranslateProgress = nil
+    bulkAITranslateStartedAt = nil
+    bulkAITranslateResult = .success(data: "Translation cancelled. Previously saved translations are kept.")
+  }
+
+  private static func formatDuration(_ value: TimeInterval) -> String {
+    value < 60 ? String(format: "%.1fs", value) : String(format: "%.1fm", value / 60)
   }
 }

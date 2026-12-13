@@ -24,6 +24,7 @@ enum Route: Hashable {
     
     case translations(TranslationsRoute)
     enum TranslationsRoute: Hashable {
+      case aiTranslation
       case editKey(
         workspaceId: UUID,
         key: TranslationKeyDTO,

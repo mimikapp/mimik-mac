@@ -183,39 +183,39 @@ struct TrslnGroupDetailView: View {
           onRenamed: onGroupRenamed,
           onDeleted: onGroupDeleted,
           onAITranslateMissing: {
-            viewModel.bulkTranslateWithAI(
+            nav.startAITranslation(
+              owner: viewModel,
               workspaceId: workspaceId,
               groupId: currentGroup.id,
               mode: .missingOnly
             )
           },
           onAITranslateAll: {
-            viewModel.bulkTranslateWithAI(
+            nav.startAITranslation(
+              owner: viewModel,
               workspaceId: workspaceId,
               groupId: currentGroup.id,
               mode: .allTargets
             )
           },
-          aiTranslateLoading: viewModel.bulkAITranslateResult.loading,
+          aiTranslateLoading: nav.aiTranslationJob?.bulkAITranslateResult.loading ?? false,
           allApps: viewModel.workspaceApps.data ?? [],
           selectedApp: selectedAppFilter,
           onSelectApp: { selectedAppFilter = $0 }
         )
 
-        if let message = viewModel.bulkAITranslateResult.data,
-           !viewModel.bulkAITranslateResult.loading {
-          Text(message)
-            .font(.caption)
-            .foregroundStyle(AppColors.primaryStart)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 8)
-        }
-        if viewModel.bulkAITranslateResult.hasError {
-          Text(viewModel.bulkAITranslateResult.error ?? "AI translate failed.")
-            .font(.caption)
-            .foregroundStyle(AppColors.danger)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 8)
+        if let job = nav.aiTranslationJob {
+          Button {
+            nav.showAITranslation()
+          } label: {
+            Label(
+              job.bulkAITranslateResult.loading ? "View running AI translation" : "View AI translation history",
+              systemImage: "sparkles"
+            )
+          }
+          .buttonStyle(.bordered)
+          .padding(.horizontal, 16)
+          .padding(.bottom, 12)
         }
 
         if parentGroups.isEmpty {
@@ -270,17 +270,15 @@ struct TrslnGroupDetailView: View {
     .onAppear {
       reload()
     }
-    .task(id: keySearchText) {
-      do {
-        try await Task.sleep(for: .milliseconds(250))
-        guard !Task.isCancelled else { return }
+    .onChange(of: keySearchText) { _, newValue in
+      Task { @MainActor in
+        try? await Task.sleep(nanoseconds: 250_000_000)
+        guard !Task.isCancelled, newValue == keySearchText else { return }
         reload()
-      } catch {
-        // Search task was cancelled because the user continued typing.
       }
     }
-    .onChange(of: nav.currentScreen) { _, newScreen in
-      if newScreen == ownRoute {
+    .onChange(of: nav.currentScreen) { oldScreen, newScreen in
+      if oldScreen != newScreen, newScreen == ownRoute {
         reload()
       }
     }

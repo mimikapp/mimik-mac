@@ -93,6 +93,8 @@ class AppNavigationRouter: ObservableObject {
         }
       case .translations(let translationsRoute):
         switch translationsRoute {
+          case .aiTranslation:
+            return "translations.aiTranslation"
           case .editKey(_, let key, _, let parents):
             return "translations.editKey(\(key.key), depth=\(parents.count))"
           case .groupDetail(_, let group, let parents):

@@ -21,6 +21,27 @@ import Foundation
 class TranslationsNavigator {
   var path: [Route.WorkspaceRoute.TranslationsRoute] = []
 
+  /// Retain the job owner across route changes, including Back and reopening.
+  var aiTranslationJob: TrslnGroupDetailViewModel?
+
+  func showAITranslation() {
+    guard currentScreen != .aiTranslation else { return }
+    push(to: .aiTranslation)
+  }
+
+  func startAITranslation(
+    owner: TrslnGroupDetailViewModel,
+    workspaceId: UUID,
+    groupId: UUID,
+    mode: AITranslationFillMode
+  ) {
+    if aiTranslationJob?.bulkAITranslateResult.loading != true {
+      aiTranslationJob = owner
+      owner.bulkTranslateWithAI(workspaceId: workspaceId, groupId: groupId, mode: mode)
+    }
+    showAITranslation()
+  }
+
   /// Import review UI (presented at tab root — not via `.sheet` on nested scroll content).
   var importReview: ImportTranslationReviewSheet?
   var isApplyingImport = false

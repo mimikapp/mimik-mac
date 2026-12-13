@@ -49,6 +49,8 @@ struct WorkspaceTranslationsNavigationView: View {
   
   var body: some View {
     switch route {
+      case .aiTranslation:
+        AITranslationProgressView()
       case .editKey(let workspaceId, let key, let groupName, let parentGroups):
         EditTranslationsScreen(
           workspaceId: workspaceId,

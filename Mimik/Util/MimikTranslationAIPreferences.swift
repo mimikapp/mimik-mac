@@ -78,6 +78,7 @@ enum MimikTranslationAIPreferences {
     set { UserDefaults.standard.set(newValue, forKey: cursorAllowsCustomAPIHostKey) }
   }
 
+
   static var isEnabled: Bool {
     get { UserDefaults.standard.bool(forKey: enabledKey) }
     set { UserDefaults.standard.set(newValue, forKey: enabledKey) }

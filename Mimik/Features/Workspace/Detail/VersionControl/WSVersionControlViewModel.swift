@@ -50,7 +50,7 @@ final class WSVersionControlViewModel {
 
   private func scheduleMessageDismiss() -> Task<Void, Never> {
     Task {
-      try? await Task.sleep(for: .seconds(25))
+      try? await Task.sleep(nanoseconds: 25_000_000_000)
       guard !Task.isCancelled else { return }
       await MainActor.run {
         successMessage = nil
