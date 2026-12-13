@@ -32,7 +32,7 @@ open Mimik.xcodeproj
 - `Mimik/Features/` — SwiftUI screens
 - `Mimik/Data/` — use cases, repositories, Core Data, export/VCS/AI
 - `Mimik/DI/` — Factory dependency injection
-- `scripts/` — marketing capture helpers
+- `scripts/` — release DMG packaging (`create-mimik-dmg.sh`)
 
 Architecture notes: [.qwen/architecture/README.md](../.qwen/architecture/README.md) (internal doc, may evolve).
 
