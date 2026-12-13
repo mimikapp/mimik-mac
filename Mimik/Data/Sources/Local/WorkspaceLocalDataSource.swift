@@ -23,40 +23,38 @@ final class WorkspaceLocalDataSource {
   }
   
   func fetchById(id: UUID) async throws -> WorkspaceEntity? {
-    let results = try context.fetch(_fetchOneByIdRequest(id: id))
-    return results.first
+    try await context.perform { [context] in
+      try context.fetch(self._fetchOneByIdRequest(id: id)).first
+    }
   }
   
   func fetchAll() async throws -> [WorkspaceEntity] {
-    let request: NSFetchRequest<WorkspaceEntity> = WorkspaceEntity.fetchRequest()
-    let results = try context.fetch(request)
-    return results
+    try await context.perform { [context] in
+      try context.fetch(WorkspaceEntity.fetchRequest())
+    }
   }
   
   func findByName(name: String) async throws -> [WorkspaceEntity] {
-    let request: NSFetchRequest<WorkspaceEntity> = WorkspaceEntity.fetchRequest()
-    request.predicate = NSPredicate(format: "name == %@", name as CVarArg)
-    return try context.fetch(request)
+    try await context.perform { [context] in
+      let request: NSFetchRequest<WorkspaceEntity> = WorkspaceEntity.fetchRequest()
+      request.predicate = NSPredicate(format: "name == %@", name as CVarArg)
+      return try context.fetch(request)
+    }
   }
   
   func create(name: String, description: String?) async throws -> WorkspaceDTO {
-    let doc = WorkspaceEntity(context: context)
-    doc.id = UUID()
-    doc.name = name
-    doc.desc = description ?? ""
-    doc.createdAt = Date()
-    doc.lastAccessed = Date()
-    
-    try await context.perform { [weak context] in
-      if context?.hasChanges == true {
-        do {
-          try context?.save()
-        } catch {
-          throw error
-        }
+    try await context.perform { [context] in
+      let doc = WorkspaceEntity(context: context)
+      doc.id = UUID()
+      doc.name = name
+      doc.desc = description ?? ""
+      doc.createdAt = Date()
+      doc.lastAccessed = Date()
+      if context.hasChanges {
+        try context.save()
       }
+      return doc.toDTO()
     }
-    return doc.toDTO()
   }
 
   func delete(id: UUID) async throws {
@@ -118,13 +116,10 @@ final class WorkspaceLocalDataSource {
   }
 
   func saveAccessTime(id: UUID) async throws {
-    let doc = try context.fetch(_fetchOneByIdRequest(id: id)).first
-
-    if doc != nil {
-      let now = Date()
-      doc?.lastAccessed = now
-
-      _ = try? context.save()
+    try await context.perform { [context] in
+      guard let doc = try context.fetch(self._fetchOneByIdRequest(id: id)).first else { return }
+      doc.lastAccessed = Date()
+      if context.hasChanges { try context.save() }
     }
   }
 
