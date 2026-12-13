@@ -32,10 +32,14 @@ struct AppTranslationImportReviewView: View {
       if plan.conflictTargetCount > 0 {
         HStack(spacing: 10) {
           Button("Use imported for all conflicts") {
-            plan.applyBulkConflictResolution(.useImported)
+            var updated = plan
+            updated.applyBulkConflictResolution(.useImported)
+            plan = updated
           }
           Button("Keep in app for all conflicts") {
-            plan.applyBulkConflictResolution(.keepLocal)
+            var updated = plan
+            updated.applyBulkConflictResolution(.keepLocal)
+            plan = updated
           }
         }
         .buttonStyle(.borderless)
@@ -85,12 +89,7 @@ struct AppTranslationImportReviewView: View {
         verticalSpacing: 8
       ) {
         ForEach(plan.apps) { app in
-          Toggle(
-            isOn: Binding(
-              get: { plan.isAppEnabled(app.id) },
-              set: { plan.setAppEnabled(app.id, enabled: $0) }
-            )
-          ) {
+          Toggle(isOn: appScopeBinding(appId: app.id)) {
             Text(app.name)
           }
           .toggleStyle(.checkbox)
@@ -134,8 +133,11 @@ struct AppTranslationImportReviewView: View {
           .font(.caption2)
           .foregroundStyle(.secondary)
       } else {
-        ForEach(row.appTargets) { $target in
-          appTargetRow(target: $target, importedValue: item.importedValue)
+        ForEach(item.appTargets.indices, id: \.self) { index in
+          appTargetRow(
+            target: targetBinding(row: row, index: index),
+            importedValue: item.importedValue
+          )
         }
       }
     }
@@ -192,6 +194,31 @@ struct AppTranslationImportReviewView: View {
     .background(
       RoundedRectangle(cornerRadius: 8)
         .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
+    )
+  }
+
+  private func targetBinding(
+    row: Binding<AppTranslationImportRow>,
+    index: Int
+  ) -> Binding<AppTranslationImportTarget> {
+    Binding(
+      get: { row.wrappedValue.appTargets[index] },
+      set: { newValue in
+        var updatedRow = row.wrappedValue
+        updatedRow.appTargets[index] = newValue
+        row.wrappedValue = updatedRow
+      }
+    )
+  }
+
+  private func appScopeBinding(appId: UUID) -> Binding<Bool> {
+    Binding(
+      get: { plan.isAppEnabled(appId) },
+      set: { enabled in
+        var updated = plan
+        updated.setAppEnabled(appId, enabled: enabled)
+        plan = updated
+      }
     )
   }
 
