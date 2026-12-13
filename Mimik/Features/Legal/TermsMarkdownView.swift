@@ -11,31 +11,80 @@ struct TermsMarkdownView: View {
   /// Maximum width of the text column; extra horizontal space stays as margin.
   var readableWidth: CGFloat = 440
 
+  private var blocks: [MimikLegalMarkdownParser.Block] {
+    MimikLegalMarkdownParser.parse(markdown)
+  }
+
   var body: some View {
     ScrollView(.vertical, showsIndicators: true) {
       HStack(alignment: .top, spacing: 0) {
         Spacer(minLength: Padding.md)
 
-        Group {
-          if let attributed = try? AttributedString(
-            markdown: markdown,
-            options: AttributedString.MarkdownParsingOptions(interpretedSyntax: .full)
-          ) {
-            Text(attributed)
-          } else {
-            Text(markdown)
+        VStack(alignment: .leading, spacing: Padding.md) {
+          ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+            blockView(block)
           }
         }
-        .font(.system(.body))
-        .lineSpacing(5)
-        .textSelection(.enabled)
-        .multilineTextAlignment(.leading)
         .frame(maxWidth: readableWidth, alignment: .leading)
-        .fixedSize(horizontal: false, vertical: true)
 
         Spacer(minLength: Padding.md)
       }
       .padding(.vertical, Padding.lg)
+    }
+  }
+
+  @ViewBuilder
+  private func blockView(_ block: MimikLegalMarkdownParser.Block) -> some View {
+    switch block {
+    case .title(let text):
+      inlineMarkdownText(text)
+        .font(.title2.weight(.semibold))
+        .padding(.bottom, Padding.xs)
+
+    case .heading(let text):
+      inlineMarkdownText(text)
+        .font(.headline)
+        .padding(.top, Padding.xs)
+
+    case .paragraph(let text):
+      inlineMarkdownText(text)
+        .font(.body)
+        .lineSpacing(4)
+        .foregroundStyle(.primary)
+
+    case .bullet(let text):
+      HStack(alignment: .firstTextBaseline, spacing: Padding.sm) {
+        Text("•")
+          .font(.body.weight(.semibold))
+          .alignmentGuide(.firstTextBaseline) { d in d[.bottom] }
+        inlineMarkdownText(text)
+          .font(.body)
+          .lineSpacing(4)
+      }
+
+    case .divider:
+      Divider()
+        .padding(.vertical, Padding.xs)
+    }
+  }
+
+  @ViewBuilder
+  private func inlineMarkdownText(_ source: String) -> some View {
+    if let attributed = try? AttributedString(
+      markdown: source,
+      options: AttributedString.MarkdownParsingOptions(
+        interpretedSyntax: .inlineOnlyPreservingWhitespace
+      )
+    ) {
+      Text(attributed)
+        .textSelection(.enabled)
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+    } else {
+      Text(source)
+        .textSelection(.enabled)
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
     }
   }
 }

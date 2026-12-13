@@ -1,6 +1,6 @@
 # Mimik Terms of Use
 
-**Version:** 2026.12.1  
+**Version:** 0.1.0 (2026.12.13)  
 **Last updated:** 13 December 2026
 
 These Terms of Use (“Terms”) govern your use of **Mimik**, the macOS application for managing app translations (the “App”), published by the Mimik open-source project (“we”, “us”). By installing or using the App, you agree to these Terms. If you do not agree, do not use the App.
@@ -81,13 +81,13 @@ THE APP IS PROVIDED **“AS IS”** AND **“AS AVAILABLE”**, WITHOUT WARRANTI
 
 ---
 
-## 10. Limitation of liability
+## 10. Limitation of Liability
 
-TO THE MAXIMUM EXTENT PERMITTED BY LAW, WE AND CONTRIBUTORS WILL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR ANY LOSS OF DATA, PROFITS, OR GOODWILL, ARISING FROM YOUR USE OF THE APP.
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, WE AND OUR CONTRIBUTORS WILL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR ANY LOSS OF DATA, PROFITS, OR GOODWILL, ARISING FROM OR RELATING TO YOUR USE OF OR INABILITY TO USE THE APP.
 
-OUR TOTAL LIABILITY FOR ANY CLAIM RELATING TO THE APP WILL NOT EXCEED **ONE HUNDRED US DOLLARS (USD $100)** OR THE AMOUNT YOU PAID FOR THE APP IN THE TWELVE MONTHS BEFORE THE CLAIM, IF ANY.
+OUR TOTAL AGGREGATE LIABILITY FOR ALL CLAIMS ARISING FROM OR RELATING TO THE APP WILL NOT EXCEED **ONE US DOLLAR (USD $1.00)** OR THE TOTAL AMOUNT YOU PAID FOR THE APP IN THE TWELVE MONTHS PRECEDING THE CLAIM, IF ANY, **WHICHEVER IS LESS**.
 
-Some jurisdictions do not allow certain limitations; in those cases the limitation applies to the fullest extent permitted.
+Some jurisdictions do not allow certain exclusions or limitations of liability. In such cases, these exclusions and limitations shall apply to the fullest extent permitted by applicable law.
 
 ---
 
@@ -104,4 +104,4 @@ We may update these Terms by shipping a new **Terms version** with the App. Cont
 
 ---
 
-*By selecting “I agree” in Mimik, you confirm that you have read and accept these Terms of Use (version 2026.12.1).*
+_By selecting “I agree” in Mimik, you confirm that you have read and accept these Terms of Use (version 0.1.0 (2026.12.13))._

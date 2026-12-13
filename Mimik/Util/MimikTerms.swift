@@ -25,8 +25,7 @@ enum MimikTerms {
 
     Version \(currentVersion)
 
-    The bundled terms document could not be loaded. See \
-    \(MimikGitHubDistribution.repositoryURL.absoluteString) for the latest Terms.
+    The bundled terms document could not be loaded. See \(MimikGitHubDistribution.repositoryURL.absoluteString) for the latest Terms.
     """
   }
 }
