@@ -1,0 +1,38 @@
+#!/bin/bash
+
+set -euo pipefail
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root"
+
+if ! command -v xcodebuild >/dev/null 2>&1; then
+  echo "pre-push: xcodebuild is required to run macOS tests." >&2
+  exit 1
+fi
+
+if ! command -v xcrun >/dev/null 2>&1; then
+  echo "pre-push: xcrun is required to report coverage." >&2
+  exit 1
+fi
+
+result_bundle="$(mktemp -d "${TMPDIR:-/tmp}/mimik-tests.XXXXXX").xcresult"
+cleanup() {
+  rm -rf "$result_bundle"
+}
+trap cleanup EXIT
+
+echo "pre-push: running macOS tests with coverage..."
+xcodebuild \
+  -project Mimik.xcodeproj \
+  -scheme Mimik \
+  -destination 'platform=macOS' \
+  CODE_SIGNING_ALLOWED=NO \
+  -enableCodeCoverage YES \
+  -resultBundlePath "$result_bundle" \
+  test
+
+echo
+echo "pre-push: coverage report"
+xcrun xccov view --report "$result_bundle"
+echo
+echo "pre-push: tests passed; allowing push."
