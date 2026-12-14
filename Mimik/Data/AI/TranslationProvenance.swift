@@ -14,6 +14,10 @@ struct TranslationProvenance: Codable, Sendable {
     TranslationProvenance(provider: "ollama", model: model, name: "Ollama")
   }
 
+  static func lmStudio(model: String) -> TranslationProvenance {
+    TranslationProvenance(provider: "lmstudio", model: model, name: "LM Studio")
+  }
+
   static func openAI(model: String) -> TranslationProvenance {
     TranslationProvenance(provider: "openai", model: model, name: "ChatGPT")
   }

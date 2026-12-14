@@ -7,13 +7,15 @@ import Foundation
 
 /// OpenAI Chat Completions API (and compatible gateways such as Cursor).
 final class OpenAICompatibleTranslationAIClient: TranslationAIClient, @unchecked Sendable {
-  enum Profile {
+  enum Profile: Equatable {
     case openAI
+    case lmStudio
     case cursor
 
     var providerName: String {
       switch self {
       case .openAI: return "ChatGPT"
+      case .lmStudio: return "LM Studio"
       case .cursor: return "Cursor"
       }
     }
@@ -21,6 +23,7 @@ final class OpenAICompatibleTranslationAIClient: TranslationAIClient, @unchecked
     var keychainAccount: String {
       switch self {
       case .openAI: return "openai.apiKey"
+      case .lmStudio: return ""
       case .cursor: return "cursor.apiKey"
       }
     }
@@ -28,6 +31,7 @@ final class OpenAICompatibleTranslationAIClient: TranslationAIClient, @unchecked
     var provider: MimikTranslationAIPreferences.Provider {
       switch self {
       case .openAI: return .openAI
+      case .lmStudio: return .lmStudio
       case .cursor: return .cursor
       }
     }
@@ -35,6 +39,7 @@ final class OpenAICompatibleTranslationAIClient: TranslationAIClient, @unchecked
     func model() -> String {
       switch self {
       case .openAI: return MimikTranslationAIPreferences.openAIModel
+      case .lmStudio: return MimikTranslationAIPreferences.lmStudioModel
       case .cursor: return MimikTranslationAIPreferences.cursorModel
       }
     }
@@ -44,6 +49,8 @@ final class OpenAICompatibleTranslationAIClient: TranslationAIClient, @unchecked
       switch self {
       case .openAI:
         url = MimikTranslationAIPreferences.normalizedOpenAIBaseURL()
+      case .lmStudio:
+        url = MimikTranslationAIPreferences.normalizedLMStudioBaseURL()
       case .cursor:
         url = MimikTranslationAIPreferences.normalizedCursorBaseURL()
       }
@@ -75,7 +82,6 @@ final class OpenAICompatibleTranslationAIClient: TranslationAIClient, @unchecked
     let decoded = try JSONDecoder().decode(OpenAIModelsResponse.self, from: data)
     return decoded.data
       .map(\.id)
-      .filter { $0.contains("gpt") || $0.contains("o1") || $0.contains("o3") }
       .sorted()
   }
 
@@ -117,6 +123,7 @@ final class OpenAICompatibleTranslationAIClient: TranslationAIClient, @unchecked
   }
 
   private func attachAuth(to request: inout URLRequest) throws {
+    guard profile != .lmStudio else { return }
     guard let key = MimikKeychain.get(account: profile.keychainAccount)?
       .trimmingCharacters(in: .whitespacesAndNewlines),
       !key.isEmpty

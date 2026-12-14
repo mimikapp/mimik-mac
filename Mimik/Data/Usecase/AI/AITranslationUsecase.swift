@@ -174,6 +174,7 @@ final class AITranslationUsecase {
   private func modelName() -> String {
     switch MimikTranslationAIPreferences.provider {
     case .ollama: return MimikTranslationAIPreferences.ollamaModel
+    case .lmStudio: return MimikTranslationAIPreferences.lmStudioModel
     case .openAI: return MimikTranslationAIPreferences.openAIModel
     case .anthropic: return MimikTranslationAIPreferences.anthropicModel
     case .cursor: return MimikTranslationAIPreferences.cursorModel
@@ -212,6 +213,8 @@ final class AITranslationUsecase {
     switch MimikTranslationAIPreferences.provider {
       case .ollama:
         return TranslationProvenance.ollama(model: MimikTranslationAIPreferences.ollamaModel).jsonString()
+      case .lmStudio:
+        return TranslationProvenance.lmStudio(model: MimikTranslationAIPreferences.lmStudioModel).jsonString()
       case .openAI:
         return TranslationProvenance.openAI(model: MimikTranslationAIPreferences.openAIModel).jsonString()
       case .anthropic:

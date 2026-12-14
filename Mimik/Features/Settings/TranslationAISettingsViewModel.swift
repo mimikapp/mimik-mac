@@ -18,6 +18,8 @@ final class TranslationAISettingsViewModel {
   var provider: MimikTranslationAIPreferences.Provider = .ollama
   var ollamaBaseURL: String = MimikTranslationAIPreferences.defaultOllamaBaseURL
   var ollamaModel: String = ""
+  var lmStudioBaseURL: String = MimikTranslationAIPreferences.defaultLMStudioBaseURL
+  var lmStudioModel: String = ""
   var openAIModel: String = MimikTranslationAIPreferences.defaultOpenAIModel
   var anthropicModel: String = MimikTranslationAIPreferences.defaultAnthropicModel
   var cursorModel: String = MimikTranslationAIPreferences.defaultCursorModel
@@ -46,6 +48,8 @@ final class TranslationAISettingsViewModel {
     provider = MimikTranslationAIPreferences.provider
     ollamaBaseURL = MimikTranslationAIPreferences.ollamaBaseURL
     ollamaModel = MimikTranslationAIPreferences.ollamaModel
+    lmStudioBaseURL = MimikTranslationAIPreferences.lmStudioBaseURL
+    lmStudioModel = MimikTranslationAIPreferences.lmStudioModel
     openAIModel = MimikTranslationAIPreferences.openAIModel
     anthropicModel = MimikTranslationAIPreferences.anthropicModel
     cursorModel = MimikTranslationAIPreferences.cursorModel
@@ -64,6 +68,8 @@ final class TranslationAISettingsViewModel {
       .trimmingCharacters(in: .whitespacesAndNewlines)
     MimikTranslationAIPreferences.ollamaModel = ollamaModel
       .trimmingCharacters(in: .whitespacesAndNewlines)
+    MimikTranslationAIPreferences.lmStudioBaseURL = lmStudioBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+    MimikTranslationAIPreferences.lmStudioModel = lmStudioModel.trimmingCharacters(in: .whitespacesAndNewlines)
     MimikTranslationAIPreferences.openAIModel = openAIModel
       .trimmingCharacters(in: .whitespacesAndNewlines)
     MimikTranslationAIPreferences.anthropicModel = anthropicModel
@@ -164,6 +170,11 @@ final class TranslationAISettingsViewModel {
         ollamaModel = first
         MimikTranslationAIPreferences.ollamaModel = first
       }
+    case .lmStudio:
+      if !models.contains(lmStudioModel), let first = models.first {
+        lmStudioModel = first
+        MimikTranslationAIPreferences.lmStudioModel = first
+      }
     case .openAI:
       if !models.contains(openAIModel), let first = models.first {
         openAIModel = first
@@ -191,6 +202,8 @@ final class TranslationAISettingsViewModel {
     switch provider {
     case .ollama:
       return "Ollama responded but returned no models. Pull a model with `ollama pull <name>`."
+    case .lmStudio:
+      return "LM Studio responded but returned no models. Load a model in LM Studio first."
     case .openAI, .gemini:
       return "No models returned. Check your API key and billing."
     case .anthropic, .cursor:

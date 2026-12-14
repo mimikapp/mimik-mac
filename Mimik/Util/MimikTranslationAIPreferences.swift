@@ -8,6 +8,7 @@ import Foundation
 /// App-wide translation AI settings (not per workspace).
 enum MimikTranslationAIPreferences {
   static let defaultOllamaBaseURL = "http://127.0.0.1:11434"
+  static let defaultLMStudioBaseURL = "http://127.0.0.1:1234/v1"
   static let defaultOpenAIBaseURL = "https://api.openai.com/v1"
   static let defaultCursorBaseURL = "https://api.openai.com/v1"
   static let defaultOpenAIModel = "gpt-4o-mini"
@@ -20,6 +21,8 @@ enum MimikTranslationAIPreferences {
   private static let providerKey = "mimik.translationAI.provider"
   private static let ollamaBaseURLKey = "mimik.translationAI.ollama.baseURL"
   private static let ollamaModelKey = "mimik.translationAI.ollama.model"
+  private static let lmStudioBaseURLKey = "mimik.translationAI.lmstudio.baseURL"
+  private static let lmStudioModelKey = "mimik.translationAI.lmstudio.model"
   private static let openAIModelKey = "mimik.translationAI.openai.model"
   private static let anthropicModelKey = "mimik.translationAI.anthropic.model"
   private static let cursorModelKey = "mimik.translationAI.cursor.model"
@@ -29,6 +32,7 @@ enum MimikTranslationAIPreferences {
 
   enum Provider: String, CaseIterable, Identifiable {
     case ollama
+    case lmStudio
     case openAI
     case anthropic
     case cursor
@@ -39,6 +43,7 @@ enum MimikTranslationAIPreferences {
     var displayName: String {
       switch self {
       case .ollama: return "Ollama (local)"
+      case .lmStudio: return "LM Studio (local)"
       case .openAI: return "ChatGPT (OpenAI)"
       case .anthropic: return "Claude (Anthropic)"
       case .cursor: return "Cursor"
@@ -49,6 +54,7 @@ enum MimikTranslationAIPreferences {
     var settingsSectionTitle: String {
       switch self {
       case .ollama: return "Ollama"
+      case .lmStudio: return "LM Studio"
       case .openAI: return "ChatGPT"
       case .anthropic: return "Claude"
       case .cursor: return "Cursor"
@@ -61,6 +67,8 @@ enum MimikTranslationAIPreferences {
       switch self {
       case .ollama:
         return "Strings you translate are sent to your Ollama server (default: this Mac at 127.0.0.1). Nothing goes to Mimik's servers."
+      case .lmStudio:
+        return "Strings you translate are sent to your local LM Studio server. Nothing goes to Mimik's servers."
       case .openAI:
         return "Strings, language codes, and key names are sent to OpenAI (api.openai.com) under their terms."
       case .anthropic:
@@ -106,6 +114,16 @@ enum MimikTranslationAIPreferences {
   static var ollamaModel: String {
     get { UserDefaults.standard.string(forKey: ollamaModelKey) ?? "" }
     set { UserDefaults.standard.set(newValue, forKey: ollamaModelKey) }
+  }
+
+  static var lmStudioBaseURL: String {
+    get { UserDefaults.standard.string(forKey: lmStudioBaseURLKey) ?? defaultLMStudioBaseURL }
+    set { UserDefaults.standard.set(newValue, forKey: lmStudioBaseURLKey) }
+  }
+
+  static var lmStudioModel: String {
+    get { UserDefaults.standard.string(forKey: lmStudioModelKey) ?? "" }
+    set { UserDefaults.standard.set(newValue, forKey: lmStudioModelKey) }
   }
 
   static var openAIModel: String {
@@ -159,6 +177,8 @@ enum MimikTranslationAIPreferences {
     switch provider {
     case .ollama:
       return normalizedOllamaBaseURL() != nil
+    case .lmStudio:
+      return normalizedLMStudioBaseURL() != nil
     case .openAI:
       return hasAPIKey(account: "openai.apiKey")
     case .anthropic:
@@ -177,6 +197,9 @@ enum MimikTranslationAIPreferences {
     case .ollama:
       return normalizedOllamaBaseURL() != nil
         && !ollamaModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    case .lmStudio:
+      return normalizedLMStudioBaseURL() != nil
+        && !lmStudioModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     case .openAI:
       return hasAPIKey(account: "openai.apiKey")
         && !openAIModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -203,6 +226,10 @@ enum MimikTranslationAIPreferences {
 
   static func normalizedOllamaBaseURL() -> URL? {
     normalizedHTTPBaseURL(ollamaBaseURL, defaultScheme: "http")
+  }
+
+  static func normalizedLMStudioBaseURL() -> URL? {
+    normalizedHTTPBaseURL(lmStudioBaseURL, defaultScheme: "http")
   }
 
   static func normalizedOpenAIBaseURL() -> URL? {

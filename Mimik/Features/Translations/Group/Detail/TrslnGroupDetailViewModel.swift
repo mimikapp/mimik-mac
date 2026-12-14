@@ -145,6 +145,7 @@ class TrslnGroupDetailViewModel {
     bulkAIProvider = MimikTranslationAIPreferences.provider.displayName
     switch MimikTranslationAIPreferences.provider {
     case .ollama: bulkAIModel = MimikTranslationAIPreferences.ollamaModel
+    case .lmStudio: bulkAIModel = MimikTranslationAIPreferences.lmStudioModel
     case .openAI: bulkAIModel = MimikTranslationAIPreferences.openAIModel
     case .anthropic: bulkAIModel = MimikTranslationAIPreferences.anthropicModel
     case .cursor: bulkAIModel = MimikTranslationAIPreferences.cursorModel

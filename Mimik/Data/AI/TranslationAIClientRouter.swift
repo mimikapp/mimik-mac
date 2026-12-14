@@ -19,6 +19,8 @@ final class TranslationAIClientRouter: TranslationAIClient, @unchecked Sendable 
     switch MimikTranslationAIPreferences.provider {
     case .ollama:
       return OllamaTranslationAIClient()
+    case .lmStudio:
+      return OpenAICompatibleTranslationAIClient(profile: .lmStudio)
     case .openAI:
       return OpenAICompatibleTranslationAIClient(profile: .openAI)
     case .anthropic:

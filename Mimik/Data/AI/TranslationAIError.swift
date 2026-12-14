@@ -28,6 +28,13 @@ enum TranslationAIError: LocalizedError {
       if prefs.ollamaModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
         return "Choose a model (Load models or type a model name), then try Test connection."
       }
+    case .lmStudio:
+      if prefs.normalizedLMStudioBaseURL() == nil {
+        return "Enter a valid LM Studio base URL (for example http://127.0.0.1:1234/v1)."
+      }
+      if prefs.lmStudioModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        return "Choose a loaded model or type the LM Studio model identifier."
+      }
     case .openAI:
       if !prefs.hasAPIKey(account: "openai.apiKey") {
         return "Add your OpenAI API key, then load or enter a model."

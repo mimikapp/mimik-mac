@@ -47,6 +47,8 @@ struct TranslationAISettingsView: View {
         switch viewModel.provider {
         case .ollama:
           ollamaSection
+        case .lmStudio:
+          lmStudioSection
         case .openAI:
           cloudAPISection(
             title: "ChatGPT",
@@ -106,6 +108,19 @@ struct TranslationAISettingsView: View {
         .textFieldStyle(.roundedBorder)
         .onSubmit { viewModel.persist() }
       modelRow(model: $viewModel.ollamaModel, manualPlaceholder: "Model name")
+    }
+  }
+
+  @ViewBuilder
+  private var lmStudioSection: some View {
+    Section("LM Studio") {
+      TextField("API base URL", text: $viewModel.lmStudioBaseURL)
+        .textFieldStyle(.roundedBorder)
+        .onSubmit { viewModel.persist() }
+      Text("OpenAI-compatible local endpoint. Default: http://127.0.0.1:1234/v1")
+        .font(.caption)
+        .foregroundStyle(.secondary)
+      modelRow(model: $viewModel.lmStudioModel, manualPlaceholder: "Model identifier")
     }
   }
 

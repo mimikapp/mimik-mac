@@ -17,7 +17,7 @@ enum TranslationAIOutboundURLPolicy {
     }
 
     switch provider {
-    case .ollama:
+    case .ollama, .lmStudio:
       let loopbackHosts: Set<String> = ["127.0.0.1", "localhost", "::1", "[::1]"]
       let host = url.host?.lowercased()
       guard scheme == "https" || (scheme == "http" && host.map(loopbackHosts.contains) == true) else {
