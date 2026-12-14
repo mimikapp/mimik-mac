@@ -57,25 +57,13 @@ final class WSLanguagesLocalDataSource {
     workspaceId: UUID,
     code: String,
   ) async throws -> WorkspaceLangEntity {
-    let doc = WorkspaceLangEntity(context: context)
-    doc.id = UUID()
-    doc.workspaceId = workspaceId
-    doc.createdAt = Date()
-    doc.updatedAt = Date()
-    doc.active = true
-    doc.code = code
-    doc.author = "{}"
-    
-    try await context.perform { [weak context] in
-      if context?.hasChanges == true {
-        do {
-          try context?.save()
-        } catch {
-          throw error
-        }
-      }
+    return try await context.perform { [context] in
+      let doc = WorkspaceLangEntity(context: context)
+      doc.id = UUID(); doc.workspaceId = workspaceId; doc.createdAt = Date(); doc.updatedAt = Date()
+      doc.active = true; doc.code = code; doc.author = "{}"
+      try context.save()
+      return doc
     }
-    return doc
   }
 
   func toggleActiveStatus(id: UUID) throws -> WorkspaceLangEntity? {

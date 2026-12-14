@@ -91,17 +91,12 @@ class WSTranslationKeyLocalDataSource {
   }
 
   func updateExcludedApps(id: UUID, excludedApps: [UUID]) async throws -> TranslationKeyDTO {
-    guard let doc = try await fetchById(id: id) else {
-      throw FetchError.NotFound
+    return try await context.perform { [context] in
+      guard let doc = try context.fetch(self._fetchOneByIdRequest(id: id)).first else { throw FetchError.NotFound }
+      doc.excludedAppsArray = excludedApps
+      doc.updatedAt = Date()
+      try context.save()
+      return doc.toDTO()
     }
-    doc.excludedAppsArray = excludedApps
-    doc.updatedAt = Date()
-
-    try await context.perform { [weak context] in
-      if context?.hasChanges == true {
-        try context?.save()
-      }
-    }
-    return doc.toDTO()
   }
 }

@@ -187,6 +187,7 @@ enum MimikTranslationAIPreferences {
       return hasAPIKey(account: "cursor.apiKey")
         && normalizedCursorBaseURL() != nil
         && !cursorModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        && (!cursorHostRequiresAllowlistOptIn() || cursorAllowsCustomAPIHost)
     case .gemini:
       return hasAPIKey(account: "gemini.apiKey")
         && !geminiModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

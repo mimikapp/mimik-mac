@@ -84,13 +84,11 @@ final class WSAppsLocalDataSource {
   }
   
   func saveAccessTime(id: UUID) async throws {
-    let doc = try context.fetch(_fetchOneByIdRequest(id: id)).first
-    
-    if doc != nil {
+    try await context.perform { [context] in
+      guard let doc = try context.fetch(self._fetchOneByIdRequest(id: id)).first else { return }
       let now = Date()
-      doc?.lastAccessed = now
-      
-      _ = try? context.save()
+      doc.lastAccessed = now
+      try context.save()
     }
   }
 }

@@ -13,7 +13,6 @@ struct MimikApp: App {
 
   @NSApplicationDelegateAdaptor(MimikAppDelegate.self) private var appDelegate
 
-  @StateObject private var controller = DataController()
   @StateObject var navRouter = AppNavigationRouter()
 
   var body: some Scene {

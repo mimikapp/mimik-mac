@@ -143,7 +143,6 @@ class ImportAppTranslationsUsecase {
 
   func apply(_ plan: AppTranslationImportPlan) async throws -> Int {
     var applied = 0
-    let allValues = try await repo.fetchValues(forKeyIds: plan.rows.compactMap(\.keyId))
     for row in plan.rows {
       let keyId: UUID
       if let existing = row.keyId {
@@ -171,13 +170,6 @@ class ImportAppTranslationsUsecase {
           excludedApps: plan.apps.map(\.id).filter { appId in !selected.contains(where: { $0.appId == appId }) }
         )
         keyId = createdKey.id
-      }
-
-      if row.keyId != nil,
-         row.appTargets.contains(where: { plan.shouldApply($0) && $0.resolution == .useImported }) {
-        for value in allValues where value.keyId == keyId && value.lang != plan.lang {
-          try await repo.deleteValue(id: value.id)
-        }
       }
 
       for target in row.appTargets where plan.shouldApply(target) {

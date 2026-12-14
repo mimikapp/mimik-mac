@@ -18,7 +18,7 @@ enum TranslationAIOutboundURLPolicy {
 
     switch provider {
     case .ollama:
-      guard scheme == "http" || scheme == "https" else {
+      guard scheme == "https" || (scheme == "http" && url.host?.lowercased() == "127.0.0.1") else {
         throw TranslationAIError.blockedOutboundURL(provider.displayName, host: url.host)
       }
       guard url.host != nil else {

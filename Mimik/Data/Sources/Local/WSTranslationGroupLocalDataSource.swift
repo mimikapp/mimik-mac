@@ -95,17 +95,12 @@ class WSTranslationGroupLocalDataSource {
   }
 
   func rename(id: UUID, name: String) async throws -> TranslationGroupDTO {
-    guard let doc = try await fetchById(id: id) else {
-      throw FetchError.NotFound
+    return try await context.perform { [context] in
+      guard let doc = try context.fetch(self._fetchOneByIdRequest(id: id)).first else { throw FetchError.NotFound }
+      doc.key = name
+      doc.updatedAt = Date()
+      try context.save()
+      return doc.toDTO()
     }
-    doc.key = name
-    doc.updatedAt = Date()
-
-    try await context.perform { [weak context] in
-      if context?.hasChanges == true {
-        try context?.save()
-      }
-    }
-    return doc.toDTO()
   }
 }

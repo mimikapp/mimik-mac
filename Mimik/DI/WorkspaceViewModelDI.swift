@@ -37,7 +37,6 @@ extension Container {
         toggleLangStatusUsecase: self.toggleLangStatusUsecase(),
       )
     }
-    .scope(.singleton)
   }
   
   var trlsnScreenViewModel: Factory<WSTranslationsViewModel> {
