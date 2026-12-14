@@ -232,16 +232,22 @@ enum GitCommandRunner {
     revision: String,
     path: String
   ) -> Data? {
+    guard let gitExecutableURL else { return nil }
     let process = Process()
     let pipe = Pipe()
     process.executableURL = gitExecutableURL
     process.currentDirectoryURL = rootURL
     process.arguments = ["show", "\(revision):\(path)"]
     process.standardOutput = pipe
-    process.standardError = Pipe()
-    do { try process.run(); process.waitUntilExit() } catch { return nil }
-    guard process.terminationStatus == 0 else { return nil }
-    return pipe.fileHandleForReading.readDataToEndOfFile()
+    process.standardError = FileHandle.nullDevice
+    do {
+      try process.run()
+    } catch {
+      return nil
+    }
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
+    return process.terminationStatus == 0 ? data : nil
   }
 
   static func forcePushWithLease(at rootURL: URL, remote: String = "origin") throws {
