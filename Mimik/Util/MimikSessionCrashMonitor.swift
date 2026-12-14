@@ -11,7 +11,6 @@ final class MimikSessionCrashMonitor: @unchecked Sendable {
 
   private let fileManager: FileManager
   private let storageDirectory: URL
-  private let activeSessionURL: URL
   private let pendingCrashURL: URL
   private let lock = NSLock()
   private var handlersInstalled = false
@@ -27,7 +26,6 @@ final class MimikSessionCrashMonitor: @unchecked Sendable {
       let bundleID = Bundle.main.bundleIdentifier ?? "Mimik"
       self.storageDirectory = base.appendingPathComponent(bundleID, isDirectory: true)
     }
-    activeSessionURL = self.storageDirectory.appendingPathComponent("session-active.json")
     pendingCrashURL = self.storageDirectory.appendingPathComponent("pending-crash.json")
   }
 
@@ -54,8 +52,6 @@ final class MimikSessionCrashMonitor: @unchecked Sendable {
 
     try? fileManager.createDirectory(at: storageDirectory, withIntermediateDirectories: true)
 
-    removeStaleActiveSessionMarker()
-
     let pending: MimikCrashContext?
     if MimikRuntimeEnvironment.shouldSuppressAutomaticCrashPrompts {
       clearPendingCrashReport()
@@ -70,7 +66,6 @@ final class MimikSessionCrashMonitor: @unchecked Sendable {
     lock.lock()
     pendingPromptContext = pending
     lock.unlock()
-    writeActiveSessionMarker(mainUIActive: true)
   }
 
   func consumePromptContext() -> MimikCrashContext? {
@@ -85,9 +80,8 @@ final class MimikSessionCrashMonitor: @unchecked Sendable {
   }
 
   func endSessionCleanly() {
-    lock.lock()
-    defer { lock.unlock() }
-    try? fileManager.removeItem(at: activeSessionURL)
+    // Crash details are persisted by the exception handler; there is no
+    // separate lifecycle marker to clean up.
   }
 
   func clearPendingCrashReport() {
@@ -97,12 +91,6 @@ final class MimikSessionCrashMonitor: @unchecked Sendable {
   }
 
   // MARK: - Internal
-
-  /// Previous run left a session marker (debugger stop, force quit, etc.) — discard quietly.
-  private func removeStaleActiveSessionMarker() {
-    guard fileManager.fileExists(atPath: activeSessionURL.path) else { return }
-    try? fileManager.removeItem(at: activeSessionURL)
-  }
 
   private func recordUncaughtException(_ exception: NSException) {
     let context = MimikCrashContext(
@@ -136,19 +124,4 @@ final class MimikSessionCrashMonitor: @unchecked Sendable {
     return context
   }
 
-  private struct ActiveSession: Codable {
-    let pid: Int32
-    let startedAt: Date
-    var mainUIActive: Bool = false
-  }
-
-  private func writeActiveSessionMarker(mainUIActive: Bool) {
-    let session = ActiveSession(
-      pid: ProcessInfo.processInfo.processIdentifier,
-      startedAt: Date(),
-      mainUIActive: mainUIActive
-    )
-    guard let data = try? JSONEncoder().encode(session) else { return }
-    try? data.write(to: activeSessionURL, options: .atomic)
-  }
 }

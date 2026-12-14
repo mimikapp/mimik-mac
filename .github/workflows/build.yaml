@@ -25,6 +25,7 @@ jobs:
         run: sudo xcode-select -switch /Applications/Xcode.app
 
       - name: Generate ExportOptions.plist
+        if: github.event_name != 'pull_request'
         run: |
           cat <<EOF > ExportOptions.plist
           <?xml version="1.0" encoding="UTF-8"?>
@@ -62,6 +63,7 @@ jobs:
             test
 
       - name: Build macOS App
+        if: github.event_name != 'pull_request'
         run: |
           xcodebuild \
             -scheme "Mimik" \
@@ -70,6 +72,7 @@ jobs:
             archive
 
       - name: Export App
+        if: github.event_name != 'pull_request'
         run: |
           xcodebuild -exportArchive \
             -archivePath build/App.xcarchive \
@@ -77,6 +80,7 @@ jobs:
             -exportOptionsPlist ExportOptions.plist
 
       - name: Create DMG
+        if: github.event_name != 'pull_request'
         run: |
           chmod +x scripts/create-mimik-dmg.sh
           APP_PATH="$(ls -d build/export/*.app | head -1)"
@@ -84,6 +88,7 @@ jobs:
 
       - name: Artifact label (date + commit)
         id: artifact
+        if: github.event_name != 'pull_request'
         run: |
           SHORT_SHA="${GITHUB_SHA::7}"
           DATE_UTC=$(date -u +%Y-%m-%d)
@@ -91,6 +96,7 @@ jobs:
 
       - name: Upload DMG Artifact
         uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: ${{ steps.artifact.outputs.name }}
           path: mimik.dmg

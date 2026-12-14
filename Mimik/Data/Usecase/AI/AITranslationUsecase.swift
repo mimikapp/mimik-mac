@@ -113,47 +113,12 @@ final class AITranslationUsecase {
     key: TranslationKeyDTO,
     mode: AITranslationFillMode
   ) async throws -> AITranslationBatchResult {
-    try ensureConfigured()
-    let context = try await workspaceLanguageContext(workspaceId: workspaceId)
-    let values = try await valueUsecase.getValues(forKeyId: key.id)
-    let shared = Dictionary(
-      values.filter { $0.appId == nil }.map { ($0.lang, $0.value) },
-      uniquingKeysWith: { _, latest in latest }
+    try await translateAndSaveKeyWithEvents(
+      workspaceId: workspaceId,
+      key: key,
+      mode: mode,
+      event: nil
     )
-    guard let source = shared[context.defaultLangCode]?
-      .trimmingCharacters(in: .whitespacesAndNewlines),
-      !source.isEmpty
-    else { throw TranslationAIError.emptySourceText }
-
-    let provenance = currentProvenanceJSON()
-    var translated = 0
-    var skipped = 0
-
-    for lang in context.activeLangs where lang.code != context.defaultLangCode {
-      let existing = shared[lang.code] ?? ""
-      if mode == .missingOnly, !existing.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-        skipped += 1
-        continue
-      }
-      let text = try await client.translate(
-        TranslationAIRequest(
-          sourceText: source,
-          sourceLanguageName: context.name(for: context.defaultLangCode),
-          sourceLanguageCode: context.defaultLangCode,
-          targetLanguageName: lang.name,
-          targetLanguageCode: lang.code,
-          keyName: key.key
-        )
-      )
-      _ = try await valueUsecase.save(
-        keyId: key.id,
-        lang: lang.code,
-        value: text,
-        translatedBy: provenance
-      )
-      translated += 1
-    }
-    return AITranslationBatchResult(translatedCount: translated, skippedCount: skipped, provider: MimikTranslationAIPreferences.provider.displayName, model: modelName(), duration: 0)
   }
 
   /// All keys in `groupId` and nested subgroups.
