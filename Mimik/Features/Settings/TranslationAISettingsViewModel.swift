@@ -145,8 +145,9 @@ final class TranslationAISettingsViewModel {
   ) {
     let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return }
-    MimikKeychain.set(trimmed, account: account)
-    self[keyPath: hasFlag] = true
+    if MimikKeychain.set(trimmed, account: account) {
+      self[keyPath: hasFlag] = true
+    }
   }
 
   private func refreshAPIKeyPresenceFlags() {
