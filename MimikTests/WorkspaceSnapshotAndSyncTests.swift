@@ -1,0 +1,105 @@
+import XCTest
+@testable import Mimik
+
+final class WorkspaceSnapshotAndSyncTests: XCTestCase {
+  func testValidationRejectsUnsupportedSchemaAndUnknownFormat() {
+    let valid = makeSnapshot()
+    let unsupported = WorkspaceSnapshotFile(
+      schemaVersion: MimikWorkspaceExportSchema.currentVersion + 1,
+      format: valid.format,
+      exportedAt: valid.exportedAt,
+      workspace: valid.workspace,
+      languages: valid.languages,
+      apps: valid.apps,
+      translationGroups: valid.translationGroups,
+      translationKeys: valid.translationKeys,
+      translationValues: valid.translationValues
+    )
+    XCTAssertThrowsError(try unsupported.validateForImport()) { error in
+      guard case .unsupportedSchema = error as? WorkspaceSnapshotError else { return XCTFail("Unexpected error: \(error)") }
+    }
+
+    let unknownFormat = WorkspaceSnapshotFile(
+      schemaVersion: valid.schemaVersion,
+      format: "unknown",
+      exportedAt: valid.exportedAt,
+      workspace: valid.workspace,
+      languages: valid.languages,
+      apps: valid.apps,
+      translationGroups: valid.translationGroups,
+      translationKeys: valid.translationKeys,
+      translationValues: valid.translationValues
+    )
+    XCTAssertThrowsError(try unknownFormat.validateForImport()) { error in
+      guard case .unknownFormat("unknown") = error as? WorkspaceSnapshotError else { return XCTFail("Unexpected error: \(error)") }
+    }
+  }
+
+  func testMergerAcceptsIndependentLocalAndRemoteEdits() throws {
+    let base = makeSnapshot(value: "Base")
+    let local = makeSnapshot(value: "Local")
+    let remote = makeSnapshot(value: "Base", addLanguage: true)
+
+    let result = try WorkspaceSnapshotMerger.merge(base: base, local: local, remote: remote)
+    XCTAssertEqual(result.snapshot.translationValues.first?.value, "Local")
+    XCTAssertEqual(result.snapshot.languages.count, 2)
+    XCTAssertTrue(result.summary.incoming.contains { $0.kind == "Language" })
+    XCTAssertTrue(result.summary.kept.contains { $0.kind == "Translation" })
+  }
+
+  func testMergerRejectsSameFieldChangedDifferently() {
+    let base = makeSnapshot(value: "Base")
+    let local = makeSnapshot(value: "Local")
+    let remote = makeSnapshot(value: "Remote")
+
+    XCTAssertThrowsError(try WorkspaceSnapshotMerger.merge(base: base, local: local, remote: remote)) { error in
+      XCTAssertTrue(error.localizedDescription.contains("Translation"))
+    }
+  }
+
+  func testFingerprintIsStableAndManifestCarriesSnapshotMetadata() throws {
+    let snapshot = makeSnapshot()
+    let hashes = ["workspace.json": "abc", "keys/key.json": "def"]
+    let plan = RepositorySnapshotPlan(
+      snapshot: snapshot,
+      fileHashes: hashes,
+      contentHash: WorkspaceContentFingerprint.aggregateHash(fileHashes: hashes)
+    )
+    let manifest = plan.manifest
+    XCTAssertEqual(manifest.workspaceId, snapshot.workspace.id)
+    XCTAssertEqual(manifest.fileHashes, hashes)
+    XCTAssertEqual(manifest.format, snapshot.format)
+    XCTAssertEqual(manifest.contentHash, plan.contentHash)
+  }
+
+  func testSyncSummaryHeadlineReflectsIncomingCount() {
+    var summary = WorkspaceSyncSummary()
+    XCTAssertEqual(summary.headline, "Already up to date")
+    summary.incoming = [SyncChange(kind: "Key", action: .added, title: "title", before: nil, after: "title")]
+    XCTAssertEqual(summary.headline, "1 change from Git")
+    summary.incoming.append(contentsOf: summary.incoming)
+    XCTAssertEqual(summary.headline, "2 changes from Git")
+  }
+
+  private func makeSnapshot(value: String = "Title", addLanguage: Bool = false) -> WorkspaceSnapshotFile {
+    let now = Date(timeIntervalSince1970: 1)
+    let workspaceID = UUID()
+    let groupID = UUID()
+    let keyID = UUID()
+    var languages = [WorkspaceLanguageExportRecord(id: UUID(), code: "en", active: true, author: "", createdAt: now, updatedAt: now)]
+    if addLanguage {
+      languages.append(.init(id: UUID(), code: "fr", active: true, author: "", createdAt: now, updatedAt: now))
+    }
+    return WorkspaceSnapshotFile(
+      schemaVersion: MimikWorkspaceExportSchema.currentVersion,
+      format: MimikWorkspaceExportSchema.formatIdentifier,
+      exportedAt: now,
+      workspace: .init(id: workspaceID, name: "Shop", description: "", defaultLanguageCode: "en", createdAt: now, updatedAt: now, lastAccessed: now),
+      languages: languages,
+      apps: [],
+      translationGroups: [.init(id: groupID, key: "root", parentGroupId: nil, createdAt: now, updatedAt: now)],
+      translationKeys: [.init(id: keyID, key: "title", author: "", groupId: groupID, excludedAppIds: [], createdAt: now, updatedAt: now)],
+      translationValues: [.init(id: UUID(), keyId: keyID, languageCode: "en", value: value, approved: false, approvedBy: "", translatedBy: "", appId: nil, createdAt: now, updatedAt: now)]
+    )
+  }
+}
