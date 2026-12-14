@@ -94,6 +94,28 @@ class WSTranslationGroupLocalDataSource {
     }
   }
 
+  func deleteSubtree(groupIds: [UUID]) async throws {
+    guard !groupIds.isEmpty else { return }
+    try await context.perform { [context] in
+      let keyRequest: NSFetchRequest<TranslationKeyEntity> = TranslationKeyEntity.fetchRequest()
+      keyRequest.predicate = NSPredicate(format: "groupId IN %@", groupIds as CVarArg)
+      let keys = try context.fetch(keyRequest)
+      let keyIds = keys.compactMap(\.id)
+
+      if !keyIds.isEmpty {
+        let valueRequest: NSFetchRequest<TranslationValueEntity> = TranslationValueEntity.fetchRequest()
+        valueRequest.predicate = NSPredicate(format: "keyId IN %@", keyIds as CVarArg)
+        try context.fetch(valueRequest).forEach(context.delete)
+      }
+      keys.forEach(context.delete)
+
+      let groupRequest: NSFetchRequest<TranslationGroupEntity> = TranslationGroupEntity.fetchRequest()
+      groupRequest.predicate = NSPredicate(format: "id IN %@", groupIds as CVarArg)
+      try context.fetch(groupRequest).forEach(context.delete)
+      try context.save()
+    }
+  }
+
   func rename(id: UUID, name: String) async throws -> TranslationGroupDTO {
     return try await context.perform { [context] in
       guard let doc = try context.fetch(self._fetchOneByIdRequest(id: id)).first else { throw FetchError.NotFound }

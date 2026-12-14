@@ -32,6 +32,7 @@ protocol WSTranslationRepo {
   func addGroup(workspaceId: UUID, name: String, parentId: UUID?) async throws -> TranslationGroupDTO
   func renameGroup(id: UUID, workspaceId: UUID, parentGroupId: UUID?, name: String) async throws -> TranslationGroupDTO
   func deleteGroup(id: UUID) async throws
+  func deleteGroupSubtree(groupIds: [UUID]) async throws
   func deleteKey(id: UUID) async throws
   func deleteValue(id: UUID) async throws
   func fetchAllGroups(workspaceId: UUID) async throws -> [TranslationGroupDTO]
@@ -107,6 +108,10 @@ class WSTranslationRepoImpl: WSTranslationRepo {
 
   func deleteGroup(id: UUID) async throws {
     try await localGroupSource.delete(id: id)
+  }
+
+  func deleteGroupSubtree(groupIds: [UUID]) async throws {
+    try await localGroupSource.deleteSubtree(groupIds: groupIds)
   }
 
   func deleteKey(id: UUID) async throws {
