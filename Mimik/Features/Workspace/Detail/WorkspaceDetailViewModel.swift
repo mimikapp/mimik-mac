@@ -18,6 +18,10 @@ class WorkspaceDetailViewModel {
   
   var viewState: ViewState<WorkspaceDTO> = ViewState.idle()
   
+  func applyUpdatedWorkspace(_ workspace: WorkspaceDTO) {
+    viewState = .success(data: workspace)
+  }
+
   func fetchWorkspaceById(id: UUID) {
     Task {
       viewState = .loading()

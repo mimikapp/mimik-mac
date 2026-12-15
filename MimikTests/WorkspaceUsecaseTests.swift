@@ -47,6 +47,28 @@ final class WorkspaceUsecaseTests: XCTestCase {
     XCTAssertEqual(duplicate.1, "Name is already used")
   }
 
+  func testUpdateWorkspaceRenamesAndRejectsDuplicates() async throws {
+    let first = try await workspaceRepo.create(name: "Alpha", description: "One")
+    _ = try await workspaceRepo.create(name: "Beta", description: "Two")
+    let usecase = UpdateWorkspaceUsecase(repo: workspaceRepo)
+
+    let empty = await usecase.execute(id: first.id, name: "   ", description: "One")
+    XCTAssertNil(empty.0)
+    XCTAssertEqual(empty.1, "Name is required")
+
+    let duplicate = await usecase.execute(id: first.id, name: "Beta", description: "One")
+    XCTAssertNil(duplicate.0)
+    XCTAssertEqual(duplicate.1, "Name is already used")
+
+    let renamed = await usecase.execute(id: first.id, name: "Alpha Prime", description: "Updated")
+    XCTAssertEqual(renamed.0?.name, "Alpha Prime")
+    XCTAssertEqual(renamed.0?.desc, "Updated")
+
+    let unchanged = await usecase.execute(id: first.id, name: "Alpha Prime", description: "Updated again")
+    XCTAssertEqual(unchanged.0?.name, "Alpha Prime")
+    XCTAssertEqual(unchanged.0?.desc, "Updated again")
+  }
+
   func testGetWorkspaceReturnsNotFoundAndListsAll() async throws {
     let first = try await workspaceRepo.create(name: "One", description: "")
     _ = try await workspaceRepo.create(name: "Two", description: "")

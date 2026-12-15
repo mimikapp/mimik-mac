@@ -1,6 +1,6 @@
 # Contributing to Mimik
 
-Mimik is **open source** and in a **pre-beta early release**—before a public beta, but real enough to dogfood. Developers, translators, and designers who want a local-first alternative to cloud CMS tools are welcome to try it and report what breaks.
+Mimik is **open source** and in an **alpha** release—before a public beta, but real enough to dogfood. Developers, translators, and designers who want a local-first alternative to cloud CMS tools are welcome to try it and report what breaks.
 
 ## Ways to help
 

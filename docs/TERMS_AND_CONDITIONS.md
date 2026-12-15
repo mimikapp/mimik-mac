@@ -7,9 +7,9 @@ These Terms of Use (“Terms”) govern your use of **Mimik**, the macOS applica
 
 ---
 
-## 1. Pre-beta software
+## 1. Alpha software
 
-Mimik is in a **pre-beta** stage. Features, user interface, file formats, and behavior may change without notice. Builds may contain defects. You use the App **at your own risk**.
+Mimik is in an **alpha** stage. Features, user interface, file formats, and behavior may change without notice. Builds may contain defects. You use the App **at your own risk**.
 
 We may ship updates via GitHub Releases. You are responsible for downloading updates if you want them. We do not guarantee uninterrupted availability of downloads or issue tracking.
 

@@ -25,7 +25,11 @@ extension Container {
   var createUsecase: Factory<CreateWorkspaceUsecase> {
     self { CreateWorkspaceUsecase(repo: self.workspaceRepository()) }
   }
-  
+
+  var updateWorkspaceUsecase: Factory<UpdateWorkspaceUsecase> {
+    self { UpdateWorkspaceUsecase(repo: self.workspaceRepository()) }
+  }
+
   var getUsecase: Factory<GetWorkspaceUsecase> {
     self { GetWorkspaceUsecase(repo: self.workspaceRepository()) }
   }

@@ -10,20 +10,28 @@ import FactoryKit
 
 struct WSSettingsScreen: View {
   var data: WorkspaceDTO
-  
+  var onWorkspaceUpdated: (WorkspaceDTO) -> Void = { _ in }
+
   @EnvironmentObject var router: AppNavigationRouter
   @State private var viewModel: WSSettingsViewModel
-  
-  init(data: WorkspaceDTO) {
+  @State private var name: String = ""
+  @State private var description: String = ""
+  @State private var nameError: String?
+  @State private var profileError: String?
+  @State private var showProfileSaved = false
+
+  init(data: WorkspaceDTO, onWorkspaceUpdated: @escaping (WorkspaceDTO) -> Void = { _ in }) {
     self.data = data
+    self.onWorkspaceUpdated = onWorkspaceUpdated
     self._viewModel = State(
       wrappedValue: WSSettingsViewModel(
         workspaceRepository: Container.shared.workspaceRepository.resolve(),
-        exportUsecase: Container.shared.exportWorkspaceUsecase.resolve()
+        exportUsecase: Container.shared.exportWorkspaceUsecase.resolve(),
+        updateWorkspaceUsecase: Container.shared.updateWorkspaceUsecase.resolve()
       )
     )
   }
-  
+
   var body: some View {
     VStack {
       content
@@ -31,13 +39,32 @@ struct WSSettingsScreen: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(.white)
     .navigationTitle("Settings - \(data.name)")
+    .onAppear {
+      syncFieldsFromWorkspace()
+    }
+    .onChange(of: data.id) { _, _ in
+      syncFieldsFromWorkspace()
+    }
+    .onChange(of: data.updatedAt) { _, _ in
+      syncFieldsFromWorkspace()
+    }
+    .onChange(of: viewModel.events) { _, event in
+      guard let eventData = event.data else { return }
+      switch eventData {
+      case .nameChanged(let updated):
+        onWorkspaceUpdated(updated)
+      case .deleted, .deleteFailed:
+        break
+      }
+    }
   }
-  
+
   @State private var showExportSuccess = false
 
   var content: some View {
     ZStack {
       VStack(alignment: .leading, spacing: 32) {
+        generalView()
         backupView()
         deleteView()
         Spacer()
@@ -47,8 +74,75 @@ struct WSSettingsScreen: View {
         Snackbar(text: viewModel.deleteState.error!, show: true)
       }
       Snackbar(text: "Workspace exported", show: showExportSuccess)
+      Snackbar(text: "Workspace saved", show: showProfileSaved)
     }
     .padding(16)
+  }
+
+  private func syncFieldsFromWorkspace() {
+    name = data.name
+    description = data.desc
+    nameError = nil
+    profileError = nil
+  }
+
+  func generalView() -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text("General")
+        .font(.title)
+
+      AppTextField(
+        label: "Name",
+        value: $name,
+        error: Binding(
+          get: { nameError },
+          set: { nameError = $0 }
+        )
+      )
+
+      AppTextEditor(
+        label: "Description",
+        value: $description,
+        error: .constant(nil),
+        height: 100
+      )
+
+      if let profileError {
+        Text(profileError)
+          .font(.caption)
+          .foregroundColor(AppColors.danger)
+      }
+
+      FilledButton(
+        text: "Save changes",
+        loading: viewModel.profileSaveState.loading,
+        onTap: saveProfile
+      )
+    }
+  }
+
+  private func saveProfile() {
+    profileError = nil
+    nameError = nil
+    Task {
+      let result = await viewModel.saveProfile(
+        id: data.id,
+        name: name,
+        description: description
+      )
+      if let field = result.nameError {
+        nameError = field
+      }
+      if let general = result.generalError {
+        profileError = general
+      }
+      if result.workspace != nil {
+        showProfileSaved = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+          showProfileSaved = false
+        }
+      }
+    }
   }
 
   func backupView() -> some View {
@@ -101,13 +195,13 @@ struct WSSettingsScreen: View {
       }
     }
   }
-  
+
   func deleteView() -> some View {
     return VStack(alignment: .leading) {
       Text("Delete")
         .font(.title)
         .padding(.bottom, 8)
-      
+
       HStack {
         VStack(alignment: .leading) {
           Text("Delete Workspace")
@@ -117,9 +211,9 @@ struct WSSettingsScreen: View {
           )
           .font(.body)
         }
-        
+
         Spacer(minLength: 16)
-        
+
         FilledButton(
           text: "Delete",
           loading: viewModel.deleteState.loading,
@@ -128,20 +222,13 @@ struct WSSettingsScreen: View {
         )
       }
       .onChange(of: viewModel.events) { _, event in
-          guard let eventData = event.data else { return }
-          
-          switch eventData {
-          case .deleted:
-              router.pop()
-              
-          case .deleteFailed(let message):
-              // Show toast/snackbar maybe
-              print("Deletion failed: \(message)")
-
-          case .nameChanged:
-              // Ignore or handle if needed
-              break
-          }
+        guard let eventData = event.data else { return }
+        if case .deleted = eventData {
+          router.pop()
+        }
+        if case .deleteFailed(let message) = eventData {
+          print("Deletion failed: \(message)")
+        }
       }
     }
   }

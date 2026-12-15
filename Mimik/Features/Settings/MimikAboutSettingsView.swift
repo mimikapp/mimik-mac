@@ -21,7 +21,7 @@ struct MimikAboutSettingsView: View {
           VStack(alignment: .leading, spacing: 4) {
             Text("Mimik")
               .font(.title2.bold())
-            Text("Pre-beta · macOS")
+            Text("Alpha · macOS")
               .font(.subheadline)
               .foregroundStyle(.secondary)
             Text("Local-first workspace for app translations.")
@@ -60,7 +60,7 @@ struct MimikAboutSettingsView: View {
       }
 
       Section("Updates") {
-        Text("New builds are published on GitHub Releases when a pre-beta tag is pushed.")
+        Text("New builds are published on GitHub Releases when an alpha tag is pushed.")
           .font(.caption)
           .foregroundStyle(.secondary)
 

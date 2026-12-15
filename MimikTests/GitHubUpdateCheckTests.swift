@@ -7,7 +7,10 @@ import XCTest
 @testable import Mimik
 
 final class GitHubUpdateCheckTests: XCTestCase {
-  func testPreBetaTagNewerThanMarketingVersion() {
+  func testAlphaTagNewerThanMarketingVersion() {
+    XCTAssertTrue(
+      GitHubUpdateCheckUsecase.isRemoteVersionNewer(tag: "alpha-0.2.0", thanAppVersion: "0.1")
+    )
     XCTAssertTrue(
       GitHubUpdateCheckUsecase.isRemoteVersionNewer(tag: "pre-beta-0.2.0", thanAppVersion: "0.1")
     )

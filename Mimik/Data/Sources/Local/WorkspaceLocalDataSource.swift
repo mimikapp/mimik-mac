@@ -42,6 +42,21 @@ final class WorkspaceLocalDataSource {
     }
   }
   
+  func update(id: UUID, name: String, description: String?) async throws -> WorkspaceDTO? {
+    try await context.perform { [context] in
+      guard let doc = try context.fetch(self._fetchOneByIdRequest(id: id)).first else {
+        return nil
+      }
+      doc.name = name
+      doc.desc = description ?? ""
+      doc.updatedAt = Date()
+      if context.hasChanges {
+        try context.save()
+      }
+      return doc.toDTO()
+    }
+  }
+
   func create(name: String, description: String?) async throws -> WorkspaceDTO {
     try await context.perform { [context] in
       let doc = WorkspaceEntity(context: context)

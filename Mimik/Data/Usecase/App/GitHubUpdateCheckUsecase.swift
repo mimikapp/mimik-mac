@@ -70,7 +70,7 @@ final class GitHubUpdateCheckUsecase: Sendable {
     )
   }
 
-  /// Supports tags like `pre-beta-0.2.0` vs app marketing version `0.1`.
+  /// Supports tags like `alpha-0.2.0` or legacy `pre-beta-0.2.0` vs app marketing version `0.1`.
   static func isRemoteVersionNewer(tag: String, thanAppVersion current: String) -> Bool {
     compare(versionTuple(tag), versionTuple(current)) == .orderedDescending
   }
@@ -78,7 +78,7 @@ final class GitHubUpdateCheckUsecase: Sendable {
   private static func versionTuple(_ raw: String) -> [Int] {
     let stripped = raw
       .replacingOccurrences(of: #"^[vV]"#, with: "", options: .regularExpression)
-      .replacingOccurrences(of: #"^pre-beta-"#, with: "", options: .regularExpression)
+      .replacingOccurrences(of: #"^(alpha|pre-beta)-"#, with: "", options: .regularExpression)
     return stripped
       .split { $0 == "." || $0 == "-" }
       .compactMap { Int($0) }

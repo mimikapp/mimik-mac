@@ -79,7 +79,9 @@ struct WorkspaceDetailScreen: View {
         case .users:
           WSUsersScreen(data: data)
         case .settings:
-          WSSettingsScreen(data: data)
+          WSSettingsScreen(data: data) { updated in
+            viewModel.applyUpdatedWorkspace(updated)
+          }
       }
     }
   }

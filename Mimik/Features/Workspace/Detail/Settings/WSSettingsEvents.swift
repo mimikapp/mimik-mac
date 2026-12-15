@@ -9,5 +9,5 @@ enum WSSettingsEvents: Equatable {
   case deleted
   case deleteFailed(String)
   
-  case nameChanged(String)
+  case nameChanged(WorkspaceDTO)
 }
