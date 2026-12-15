@@ -10,7 +10,12 @@ enum TranslationAIResponseSanitizer {
 
   /// Redacts likely secrets and truncates provider error bodies before UI display.
   static func sanitizeHTTPBody(_ body: String) -> String {
-    var text = body.filter { !$0.isNewline && !$0.isControlCharacter }
+    var text = body.filter { character in
+      !character.isNewline
+        && !character.unicodeScalars.contains {
+          $0.properties.generalCategory == .control
+        }
+    }
       .trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty else { return "" }
 

@@ -34,15 +34,15 @@ final class WorkspaceUsecaseTests: XCTestCase {
 
   func testCreateWorkspaceValidatesRequiredFieldsAndDuplicateNames() async throws {
     let usecase = CreateWorkspaceUsecase(repo: workspaceRepo)
-    let invalid = await usecase.execute(name: "", description: "")
+    let invalid = try await usecase.execute(name: "", description: "")
     XCTAssertNil(invalid.0)
     XCTAssertEqual(invalid.1, "Name is required")
     XCTAssertEqual(invalid.2, "Description is required")
     XCTAssertEqual(invalid.3, "Please fill in all fields")
 
-    let created = await usecase.execute(name: "Shop", description: "Main")
+    let created = try await usecase.execute(name: "Shop", description: "Main")
     XCTAssertNotNil(created.0)
-    let duplicate = await usecase.execute(name: "Shop", description: "Another")
+    let duplicate = try await usecase.execute(name: "Shop", description: "Another")
     XCTAssertNil(duplicate.0)
     XCTAssertEqual(duplicate.1, "Name is already used")
   }
@@ -52,8 +52,10 @@ final class WorkspaceUsecaseTests: XCTestCase {
     _ = try await workspaceRepo.create(name: "Two", description: "")
     let usecase = GetWorkspaceUsecase(repo: workspaceRepo)
 
-    XCTAssertEqual(try await usecase.get(id: first.id).id, first.id)
-    XCTAssertEqual(try await usecase.getAll().count, 2)
+    let fetched = try await usecase.get(id: first.id)
+    let all = try await usecase.getAll()
+    XCTAssertEqual(fetched.id, first.id)
+    XCTAssertEqual(all.count, 2)
     do {
       _ = try await usecase.get(id: UUID())
       XCTFail("Expected missing workspace error")
@@ -65,16 +67,16 @@ final class WorkspaceUsecaseTests: XCTestCase {
   func testAddAppValidatesAndRejectsDuplicateNameAndPlatform() async throws {
     let workspace = try await workspaceRepo.create(name: "Shop", description: "")
     let usecase = AddAppUseCase(repo: workspaceRepo, appsRepo: appsRepo)
-    let invalid = await usecase.execute(name: "", description: "", workspaceId: workspace.id, appPlatformId: "ios")
+    let invalid = try await usecase.execute(name: "", description: "", workspaceId: workspace.id, appPlatformId: "ios")
     XCTAssertNil(invalid.0)
     XCTAssertEqual(invalid.3, "Please fill in all fields")
 
-    let created = await usecase.execute(name: "Shop iOS", description: "iOS app", workspaceId: workspace.id, appPlatformId: "ios")
+    let created = try await usecase.execute(name: "Shop iOS", description: "iOS app", workspaceId: workspace.id, appPlatformId: "ios")
     XCTAssertNotNil(created.0)
-    let duplicate = await usecase.execute(name: "Shop iOS", description: "Other", workspaceId: workspace.id, appPlatformId: "ios")
+    let duplicate = try await usecase.execute(name: "Shop iOS", description: "Other", workspaceId: workspace.id, appPlatformId: "ios")
     XCTAssertNil(duplicate.0)
     XCTAssertEqual(duplicate.1, "Name is already used")
-    let differentPlatform = await usecase.execute(name: "Shop iOS", description: "Android app", workspaceId: workspace.id, appPlatformId: "android")
+    let differentPlatform = try await usecase.execute(name: "Shop iOS", description: "Android app", workspaceId: workspace.id, appPlatformId: "android")
     XCTAssertNotNil(differentPlatform.0)
   }
 
@@ -84,7 +86,8 @@ final class WorkspaceUsecaseTests: XCTestCase {
     let added = try await add.add(lang: "en", workspaceId: workspace)
     XCTAssertEqual(added.code, "en")
     XCTAssertTrue(added.active)
-    XCTAssertTrue(try await add.getAddedLanguages(workspaceId: workspace).keys.contains("en"))
+    let addedLanguages = try await add.getAddedLanguages(workspaceId: workspace)
+    XCTAssertTrue(addedLanguages.keys.contains("en"))
 
     let toggle = ToggleLangStatusUsecase(repo: languagesRepo)
     let disabled = try await toggle.execute(languageId: added.id)
@@ -94,8 +97,10 @@ final class WorkspaceUsecaseTests: XCTestCase {
   func testSwitchDefaultLanguageRejectsUnknownCode() async throws {
     let workspace = try await workspaceRepo.create(name: "Shop", description: "")
     let usecase = SwitchDefaultLanguageUsecase(repo: workspaceRepo)
-    XCTAssertNil(try await usecase.execute(id: workspace.id, lang: "not-a-language"))
-    XCTAssertEqual(try await usecase.execute(id: workspace.id, lang: "en")?.defLang, "en")
+    let invalid = try await usecase.execute(id: workspace.id, lang: "not-a-language")
+    let valid = try await usecase.execute(id: workspace.id, lang: "en")
+    XCTAssertNil(invalid)
+    XCTAssertEqual(valid?.defLang, "en")
   }
 
   func testDashboardCountsActiveLanguagesAndTranslationCompleteness() async throws {

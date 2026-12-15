@@ -56,9 +56,12 @@ final class TranslationPersistenceTests: XCTestCase {
     let key = try await repository.addTranslation(key: "title", groupId: root.id, workspaceId: workspace, excludedApps: [])
     _ = try await repository.addTranslation(key: "title", groupId: otherRoot.id, workspaceId: otherWorkspace, excludedApps: [])
 
-    XCTAssertEqual(try await repository.fetchKeysByGroupId(groupId: root.id).map(\.id), [key.id])
-    XCTAssertEqual(try await repository.fetchKeysByWorkspaceId(workspaceId: workspace).map(\.id), [key.id])
-    XCTAssertTrue(try await repository.fetchKeysByWorkspaceId(workspaceId: UUID()).isEmpty)
+    let groupKeys = try await repository.fetchKeysByGroupId(groupId: root.id)
+    let workspaceKeys = try await repository.fetchKeysByWorkspaceId(workspaceId: workspace)
+    let missingKeys = try await repository.fetchKeysByWorkspaceId(workspaceId: UUID())
+    XCTAssertEqual(groupKeys.map(\.id), [key.id])
+    XCTAssertEqual(workspaceKeys.map(\.id), [key.id])
+    XCTAssertTrue(missingKeys.isEmpty)
   }
 
   func testRejectsDuplicateAndEmptyKeys() async throws {
@@ -129,10 +132,15 @@ final class TranslationPersistenceTests: XCTestCase {
 
     try await repository.deleteGroupSubtree(groupIds: [removed.id, descendant.id])
 
-    XCTAssertNil(try await repository.fetchGroup(id: removed.id))
-    XCTAssertNil(try await repository.fetchGroup(id: descendant.id))
-    XCTAssertEqual(try await repository.fetchGroup(id: sibling.id)?.id, sibling.id)
-    XCTAssertTrue(try await repository.fetchKeysByWorkspaceId(workspaceId: workspace).contains(where: { $0.id == siblingKey.id }))
-    XCTAssertTrue(try await repository.fetchValues(forKeyIds: [removedKey.id]).isEmpty)
+    let removedGroup = try await repository.fetchGroup(id: removed.id)
+    let descendantGroup = try await repository.fetchGroup(id: descendant.id)
+    let siblingGroup = try await repository.fetchGroup(id: sibling.id)
+    let keys = try await repository.fetchKeysByWorkspaceId(workspaceId: workspace)
+    let values = try await repository.fetchValues(forKeyIds: [removedKey.id])
+    XCTAssertNil(removedGroup)
+    XCTAssertNil(descendantGroup)
+    XCTAssertEqual(siblingGroup?.id, sibling.id)
+    XCTAssertTrue(keys.contains(where: { $0.id == siblingKey.id }))
+    XCTAssertTrue(values.isEmpty)
   }
 }

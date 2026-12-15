@@ -55,9 +55,12 @@ final class TranslationUsecaseTests: XCTestCase {
     let key = try await repo.addTranslation(key: "title", groupId: child.id, workspaceId: workspace, excludedApps: [])
     let usecase = TranslationGroupDetailUsecase(repo: repo)
 
-    XCTAssertEqual(try await usecase.getGroup(id: child.id).id, child.id)
-    XCTAssertEqual(try await usecase.getChildren(id: root.id).map(\.id), [child.id])
-    XCTAssertEqual(try await usecase.getKeys(groupId: child.id).map(\.id), [key.id])
+    let fetchedGroup = try await usecase.getGroup(id: child.id)
+    let children = try await usecase.getChildren(id: root.id)
+    let keys = try await usecase.getKeys(groupId: child.id)
+    XCTAssertEqual(fetchedGroup.id, child.id)
+    XCTAssertEqual(children.map(\.id), [child.id])
+    XCTAssertEqual(keys.map(\.id), [key.id])
     do {
       _ = try await usecase.getGroup(id: UUID())
       XCTFail("Expected missing group error")
@@ -74,7 +77,8 @@ final class TranslationUsecaseTests: XCTestCase {
     let usecase = TranslationValueUsecase(repo: repo)
     _ = try await usecase.save(keyId: key.id, lang: "en", value: "Title")
     _ = try await usecase.save(keyId: key.id, lang: "en", value: "Titre", appId: appID)
-    XCTAssertEqual(try await usecase.getValues(forKeyId: key.id).count, 2)
+    let initialValues = try await usecase.getValues(forKeyId: key.id)
+    XCTAssertEqual(initialValues.count, 2)
     try await usecase.removeOverride(keyId: key.id, lang: "en", appId: appID)
     let values = try await usecase.getValues(forKeyId: key.id)
     XCTAssertEqual(values.count, 1)
@@ -90,8 +94,10 @@ final class TranslationUsecaseTests: XCTestCase {
     XCTAssertEqual(updated.excludedApps.count, 1)
 
     try await TranslationGroupDetailUsecase(repo: repo).deleteKey(id: key.id)
-    XCTAssertTrue(try await repo.fetchKeysByWorkspaceId(workspaceId: workspace).isEmpty)
-    XCTAssertTrue(try await repo.fetchValues(forKeyIds: [key.id]).isEmpty)
+    let remainingKeys = try await repo.fetchKeysByWorkspaceId(workspaceId: workspace)
+    let remainingValues = try await repo.fetchValues(forKeyIds: [key.id])
+    XCTAssertTrue(remainingKeys.isEmpty)
+    XCTAssertTrue(remainingValues.isEmpty)
   }
 
   func testDeleteGroupUsecaseDeletesNestedGroupsKeysAndValues() async throws {
@@ -104,8 +110,11 @@ final class TranslationUsecaseTests: XCTestCase {
 
     try await DeleteTranslationGroupUsecase(repo: repo).delete(groupId: child.id, workspaceId: workspace)
 
-    XCTAssertNil(try await repo.fetchGroup(id: child.id))
-    XCTAssertNil(try await repo.fetchGroup(id: nested.id))
-    XCTAssertTrue(try await repo.fetchValues(forKeyIds: [key.id]).isEmpty)
+    let childResult = try await repo.fetchGroup(id: child.id)
+    let nestedResult = try await repo.fetchGroup(id: nested.id)
+    let values = try await repo.fetchValues(forKeyIds: [key.id])
+    XCTAssertNil(childResult)
+    XCTAssertNil(nestedResult)
+    XCTAssertTrue(values.isEmpty)
   }
 }

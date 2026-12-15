@@ -27,8 +27,10 @@ final class AppsPersistenceTests: XCTestCase {
     XCTAssertEqual(fetched?.desc, "iOS app")
     let firstApps = try await repository.getByWorkspaceId(workspaceId: firstWorkspace)
     XCTAssertEqual(Set(firstApps.map(\.id)), Set([ios.id, android.id]))
-    XCTAssertEqual(try await repository.getByWorkspaceId(workspaceId: secondWorkspace).count, 1)
-    XCTAssertEqual(try await repository.getByWorkspaceId(workspaceId: UUID()).count, 0)
+    let secondApps = try await repository.getByWorkspaceId(workspaceId: secondWorkspace)
+    let missingApps = try await repository.getByWorkspaceId(workspaceId: UUID())
+    XCTAssertEqual(secondApps.count, 1)
+    XCTAssertEqual(missingApps.count, 0)
   }
 
   func testFindByNameRequiresWorkspaceAndPlatform() async throws {
@@ -41,7 +43,8 @@ final class AppsPersistenceTests: XCTestCase {
     let iosMatches = try await repository.findByName(name: "Shop", workspaceId: workspace, appPlatformId: "ios")
     XCTAssertEqual(iosMatches.count, 1)
     XCTAssertEqual(iosMatches.first?.appPlatformId, "ios")
-    XCTAssertEqual(try await repository.findByName(name: "Shop", workspaceId: workspace, appPlatformId: "web").count, 0)
+    let webMatches = try await repository.findByName(name: "Shop", workspaceId: workspace, appPlatformId: "web")
+    XCTAssertEqual(webMatches.count, 0)
   }
 
   func testAccessTimeUpdateChangesOnlyTargetApp() async throws {
@@ -61,10 +64,12 @@ final class AppsPersistenceTests: XCTestCase {
 
   func testMissingAppOperationsAreNoOps() async throws {
     let missing = UUID()
-    XCTAssertNil(try await repository.getById(id: missing))
+    let missingApp = try await repository.getById(id: missing)
+    XCTAssertNil(missingApp)
     try await repository.saveAccessTime(id: missing)
     try await repository.delete(id: missing)
-    XCTAssertTrue(try await repository.getByWorkspaceId(workspaceId: UUID()).isEmpty)
+    let apps = try await repository.getByWorkspaceId(workspaceId: UUID())
+    XCTAssertTrue(apps.isEmpty)
   }
 
   func testDeleteRemovesOnlySelectedApp() async throws {
@@ -74,8 +79,11 @@ final class AppsPersistenceTests: XCTestCase {
 
     try await repository.delete(id: deleted.id)
 
-    XCTAssertNil(try await repository.getById(id: deleted.id))
-    XCTAssertEqual(try await repository.getById(id: survivor.id)?.id, survivor.id)
-    XCTAssertEqual(try await repository.getByWorkspaceId(workspaceId: workspace).map(\.id), [survivor.id])
+    let deletedResult = try await repository.getById(id: deleted.id)
+    let survivorResult = try await repository.getById(id: survivor.id)
+    let remaining = try await repository.getByWorkspaceId(workspaceId: workspace)
+    XCTAssertNil(deletedResult)
+    XCTAssertEqual(survivorResult?.id, survivor.id)
+    XCTAssertEqual(remaining.map(\.id), [survivor.id])
   }
 }

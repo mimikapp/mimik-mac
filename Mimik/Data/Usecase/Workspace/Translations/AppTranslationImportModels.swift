@@ -99,6 +99,7 @@ struct AppTranslationImportPlan: Equatable {
   }
 
   func shouldApply(_ target: AppTranslationImportTarget) -> Bool {
+    if let selectedAppIds, !selectedAppIds.contains(target.appId) { return false }
     guard target.isSelected else { return false }
     switch target.status {
     case .newValue: return true

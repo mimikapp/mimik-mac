@@ -63,6 +63,7 @@ final class ImportExportUsecaseTests: XCTestCase {
     let workspace = UUID()
     let root = try await repo.addDefGroup(workspaceId: workspace)
     let key = try await repo.addTranslation(key: "title", groupId: root.id, workspaceId: workspace, excludedApps: [])
+    _ = try await repoApp(name: "iOS", workspaceId: workspace, platform: "ios")
     _ = try await repo.upsertValue(keyId: key.id, lang: "de", value: "Titel", translatedBy: "test", appId: nil)
 
     let importer = ImportAppTranslationsUsecase(

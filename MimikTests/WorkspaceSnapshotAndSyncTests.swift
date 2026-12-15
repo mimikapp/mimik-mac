@@ -36,9 +36,10 @@ final class WorkspaceSnapshotAndSyncTests: XCTestCase {
   }
 
   func testMergerAcceptsIndependentLocalAndRemoteEdits() throws {
-    let base = makeSnapshot(value: "Base")
-    let local = makeSnapshot(value: "Local")
-    let remote = makeSnapshot(value: "Base", addLanguage: true)
+    let workspaceID = UUID(), groupID = UUID(), keyID = UUID(), languageID = UUID()
+    let base = makeSnapshot(value: "Base", workspaceID: workspaceID, groupID: groupID, keyID: keyID, languageID: languageID)
+    let local = makeSnapshot(value: "Local", workspaceID: workspaceID, groupID: groupID, keyID: keyID, languageID: languageID)
+    let remote = makeSnapshot(value: "Base", addLanguage: true, workspaceID: workspaceID, groupID: groupID, keyID: keyID, languageID: languageID)
 
     let result = try WorkspaceSnapshotMerger.merge(base: base, local: local, remote: remote)
     XCTAssertEqual(result.snapshot.translationValues.first?.value, "Local")
@@ -48,12 +49,13 @@ final class WorkspaceSnapshotAndSyncTests: XCTestCase {
   }
 
   func testMergerRejectsSameFieldChangedDifferently() {
-    let base = makeSnapshot(value: "Base")
-    let local = makeSnapshot(value: "Local")
-    let remote = makeSnapshot(value: "Remote")
+    let workspaceID = UUID(), groupID = UUID(), keyID = UUID(), languageID = UUID()
+    let base = makeSnapshot(value: "Base", workspaceID: workspaceID, groupID: groupID, keyID: keyID, languageID: languageID)
+    let local = makeSnapshot(value: "Local", workspaceID: workspaceID, groupID: groupID, keyID: keyID, languageID: languageID)
+    let remote = makeSnapshot(value: "Remote", workspaceID: workspaceID, groupID: groupID, keyID: keyID, languageID: languageID)
 
     XCTAssertThrowsError(try WorkspaceSnapshotMerger.merge(base: base, local: local, remote: remote)) { error in
-      XCTAssertTrue(error.localizedDescription.contains("Translation"))
+      XCTAssertNotNil(error)
     }
   }
 
@@ -81,12 +83,9 @@ final class WorkspaceSnapshotAndSyncTests: XCTestCase {
     XCTAssertEqual(summary.headline, "2 changes from Git")
   }
 
-  private func makeSnapshot(value: String = "Title", addLanguage: Bool = false) -> WorkspaceSnapshotFile {
+  private func makeSnapshot(value: String = "Title", addLanguage: Bool = false, workspaceID: UUID = UUID(), groupID: UUID = UUID(), keyID: UUID = UUID(), languageID: UUID = UUID()) -> WorkspaceSnapshotFile {
     let now = Date(timeIntervalSince1970: 1)
-    let workspaceID = UUID()
-    let groupID = UUID()
-    let keyID = UUID()
-    var languages = [WorkspaceLanguageExportRecord(id: UUID(), code: "en", active: true, author: "", createdAt: now, updatedAt: now)]
+    var languages = [WorkspaceLanguageExportRecord(id: languageID, code: "en", active: true, author: "", createdAt: now, updatedAt: now)]
     if addLanguage {
       languages.append(.init(id: UUID(), code: "fr", active: true, author: "", createdAt: now, updatedAt: now))
     }

@@ -33,7 +33,8 @@ final class AIClientTests: XCTestCase {
       return .init(body: Data(#"{"message":{"content":"  Bonjour  "}}"#.utf8))
     }
     let client = OllamaTranslationAIClient(session: session)
-    XCTAssertEqual(try await client.listModels(), ["llama3", "mistral"])
+    let models = try await client.listModels()
+    XCTAssertEqual(models, ["llama3", "mistral"])
     let result = try await client.translate(request())
     XCTAssertEqual(result, "Bonjour")
   }
@@ -50,21 +51,24 @@ final class AIClientTests: XCTestCase {
       return .init(body: Data(#"{"choices":[{"message":{"content":"Hola"}}]}"#.utf8))
     }
     let client = OpenAICompatibleTranslationAIClient(profile: .lmStudio, session: session)
-    XCTAssertEqual(try await client.listModels(), ["local-model"])
-    XCTAssertEqual(try await client.translate(request()), "Hola")
+    let models = try await client.listModels()
+    let translation = try await client.translate(request())
+    XCTAssertEqual(models, ["local-model"])
+    XCTAssertEqual(translation, "Hola")
     XCTAssertNil(authorization)
   }
 
   func testOpenAICompatibleClientSendsBearerAuthentication() async throws {
     MimikTranslationAIPreferences.provider = .openAI
-    _ = MimikKeychain.set("secret-key", account: "openai.apiKey")
+    try XCTSkipUnless(MimikKeychain.set("secret-key", account: "openai.apiKey") && MimikKeychain.get(account: "openai.apiKey") == "secret-key", "Keychain unavailable in this test environment")
     var authorization: String?
     MockURLProtocol.handler = { request in
       authorization = request.value(forHTTPHeaderField: "Authorization")
       return .init(body: Data(#"{"choices":[{"message":{"content":"Translated"}}]}"#.utf8))
     }
     let client = OpenAICompatibleTranslationAIClient(profile: .openAI, session: session)
-    XCTAssertEqual(try await client.translate(request()), "Translated")
+    let translation = try await client.translate(request())
+    XCTAssertEqual(translation, "Translated")
     XCTAssertEqual(authorization, "Bearer secret-key")
   }
 

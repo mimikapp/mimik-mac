@@ -220,9 +220,18 @@ class ImportAppTranslationsUsecase {
   }
 
   private static func parseJSON(_ content: String) throws -> [(path: [String], value: String)] {
-    guard let data = content.data(using: .utf8),
-          let root = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-    else {
+    guard let data = content.data(using: .utf8) else {
+      throw AppTranslationImportError.invalidFile("Couldn't read JSON. Check the file format.")
+    }
+    let root: [String: Any]
+    do {
+      guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        throw AppTranslationImportError.invalidFile("Couldn't read JSON. Check the file format.")
+      }
+      root = object
+    } catch let error as AppTranslationImportError {
+      throw error
+    } catch {
       throw AppTranslationImportError.invalidFile("Couldn't read JSON. Check the file format.")
     }
     return flattenJSON(root).sorted { AppTranslationPathing.dotPath($0.path) < AppTranslationPathing.dotPath($1.path) }

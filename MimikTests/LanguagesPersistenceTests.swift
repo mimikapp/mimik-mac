@@ -26,7 +26,8 @@ final class LanguagesPersistenceTests: XCTestCase {
 
     let languages = try await repository.getByWorkspaceId(workspaceId: firstWorkspace)
     XCTAssertEqual(Set(languages.compactMap(\.id)), Set([english.id!, french.id!]))
-    XCTAssertEqual(try await repository.getByWorkspaceId(workspaceId: UUID()).count, 0)
+    let missing = try await repository.getByWorkspaceId(workspaceId: UUID())
+    XCTAssertEqual(missing.count, 0)
   }
 
   func testAddingSameCodeToOneWorkspaceIsIdempotent() async throws {
@@ -35,7 +36,8 @@ final class LanguagesPersistenceTests: XCTestCase {
     let second = try await repository.add(workspaceId: workspace, lang: "en")
 
     XCTAssertEqual(first.id, second.id)
-    XCTAssertEqual(try await repository.getByWorkspaceId(workspaceId: workspace).count, 1)
+    let languages = try await repository.getByWorkspaceId(workspaceId: workspace)
+    XCTAssertEqual(languages.count, 1)
   }
 
   func testSameCodeCanExistInDifferentWorkspaces() async throws {
@@ -58,6 +60,7 @@ final class LanguagesPersistenceTests: XCTestCase {
   }
 
   func testMissingLanguageToggleIsANoOp() async throws {
-    XCTAssertNil(try await repository.toggleActiveStatus(id: UUID()))
+    let result = try await repository.toggleActiveStatus(id: UUID())
+    XCTAssertNil(result)
   }
 }

@@ -93,7 +93,7 @@ final class ModelsAndTransformationsTests: XCTestCase {
 
     XCTAssertEqual(first, reordered)
     XCTAssertNotEqual(first, changed)
-    XCTAssertEqual(WorkspaceContentFingerprint.sha256Hex(Data()), String(repeating: "0", count: 64))
+    XCTAssertEqual(WorkspaceContentFingerprint.sha256Hex(Data()), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
   }
 
   private func makeSnapshot() -> WorkspaceSnapshotFile {

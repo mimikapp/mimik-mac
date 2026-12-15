@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		8E246B9D2E95492F000CA3A3 /* Flow in Frameworks */ = {isa = PBXBuildFile; productRef = 8E246B9C2E95492F000CA3A3 /* Flow */; };
-		8E8BC0ED2EA7A13500816C0D /* SwiftProtobuf in Frameworks */ = {isa = PBXBuildFile; productRef = 8E8BC0EC2EA7A13500816C0D /* SwiftProtobuf */; };
 		8EB66A112DF6B71C00A9694E /* FactoryKit in Frameworks */ = {isa = PBXBuildFile; productRef = 8EB66A102DF6B71C00A9694E /* FactoryKit */; };
 		8EB66A132DF6B71C00A9694E /* FactoryTesting in Frameworks */ = {isa = PBXBuildFile; productRef = 8EB66A122DF6B71C00A9694E /* FactoryTesting */; };
 /* End PBXBuildFile section */
@@ -61,7 +60,6 @@
 			files = (
 				8EB66A112DF6B71C00A9694E /* FactoryKit in Frameworks */,
 				8E246B9D2E95492F000CA3A3 /* Flow in Frameworks */,
-				8E8BC0ED2EA7A13500816C0D /* SwiftProtobuf in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -133,7 +131,6 @@
 			packageProductDependencies = (
 				8EB66A102DF6B71C00A9694E /* FactoryKit */,
 				8E246B9C2E95492F000CA3A3 /* Flow */,
-				8E8BC0EC2EA7A13500816C0D /* SwiftProtobuf */,
 			);
 			productName = Mimik;
 			productReference = F48B41742D86AFB0006C16FE /* Mimik.app */;
@@ -222,7 +219,6 @@
 			packageReferences = (
 				8EB66A0D2DF6B71C00A9694E /* XCRemoteSwiftPackageReference "Factory" */,
 				8E246B9B2E95492F000CA3A3 /* XCRemoteSwiftPackageReference "SwiftUI-Flow" */,
-				8E8BC0EB2EA7A13500816C0D /* XCRemoteSwiftPackageReference "swift-protobuf" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = F48B41752D86AFB0006C16FE /* Products */;
@@ -656,14 +652,6 @@
 				minimumVersion = 3.5.5;
 			};
 		};
-		8E8BC0EB2EA7A13500816C0D /* XCRemoteSwiftPackageReference "swift-protobuf" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/apple/swift-protobuf.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 1.42.1;
-			};
-		};
 		8EB66A0D2DF6B71C00A9694E /* XCRemoteSwiftPackageReference "Factory" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/hmlongco/Factory";
@@ -679,11 +667,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 8E246B9B2E95492F000CA3A3 /* XCRemoteSwiftPackageReference "SwiftUI-Flow" */;
 			productName = Flow;
-		};
-		8E8BC0EC2EA7A13500816C0D /* SwiftProtobuf */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 8E8BC0EB2EA7A13500816C0D /* XCRemoteSwiftPackageReference "swift-protobuf" */;
-			productName = SwiftProtobuf;
 		};
 		8EB66A102DF6B71C00A9694E /* FactoryKit */ = {
 			isa = XCSwiftPackageProductDependency;

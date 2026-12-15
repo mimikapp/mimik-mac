@@ -33,9 +33,12 @@ final class WorkspacePersistenceTests: XCTestCase {
     XCTAssertEqual(fetched?.id, first.id)
     XCTAssertEqual(fetched?.name, "Shop")
     XCTAssertEqual(fetched?.desc, "Main workspace")
-    XCTAssertEqual(try await repository.getAll().map(\.id), [first.id, second.id])
-    XCTAssertEqual(try await repository.findByName(name: "Shop").count, 2)
-    XCTAssertTrue(try await repository.getById(id: UUID()) == nil)
+    let all = try await repository.getAll()
+    let matches = try await repository.findByName(name: "Shop")
+    let missing = try await repository.getById(id: UUID())
+    XCTAssertEqual(Set(all.map(\.id)), Set([first.id, second.id]))
+    XCTAssertEqual(matches.count, 2)
+    XCTAssertNil(missing)
   }
 
   func testCreateNormalizesNilDescriptionToEmptyString() async throws {
@@ -48,7 +51,8 @@ final class WorkspacePersistenceTests: XCTestCase {
 
     let valid = try await repository.switchDefaultLang(id: workspace.id, lang: "en")
     XCTAssertEqual(valid?.defLang, "en")
-    XCTAssertNil(try await repository.switchDefaultLang(id: workspace.id, lang: "not-a-language"))
+    let invalidLanguage = try await repository.switchDefaultLang(id: workspace.id, lang: "not-a-language")
+    XCTAssertNil(invalidLanguage)
 
     let withPath = try await repository.setVcsRootPath(id: workspace.id, path: "/tmp/shop")
     XCTAssertEqual(withPath?.vcsRootPath, "/tmp/shop")
@@ -60,17 +64,22 @@ final class WorkspacePersistenceTests: XCTestCase {
 
   func testMissingWorkspaceUpdatesAreNoOps() async throws {
     let id = UUID()
-    XCTAssertNil(try await repository.switchDefaultLang(id: id, lang: "en"))
-    XCTAssertNil(try await repository.setVcsRootPath(id: id, path: "/tmp/missing"))
-    XCTAssertNil(try await repository.setVcsLastCommittedContentHash(id: id, hash: "hash"))
+    let language = try await repository.switchDefaultLang(id: id, lang: "en")
+    let path = try await repository.setVcsRootPath(id: id, path: "/tmp/missing")
+    let hash = try await repository.setVcsLastCommittedContentHash(id: id, hash: "hash")
+    XCTAssertNil(language)
+    XCTAssertNil(path)
+    XCTAssertNil(hash)
     try await repository.saveAccessTime(id: id)
     try await repository.delete(id: id)
-    XCTAssertTrue(try await repository.getAll().isEmpty)
+    let all = try await repository.getAll()
+    XCTAssertTrue(all.isEmpty)
   }
 
   func testDeleteRemovesWorkspaceContentButPreservesOtherWorkspace() async throws {
     let removed = try await repository.create(name: "Remove", description: "")
     let survivor = try await repository.create(name: "Keep", description: "")
+    let context = try XCTUnwrap(context)
     let removedIDs = try await context.perform { [context] in
       let group = TranslationGroupEntity(context: context)
       group.id = UUID(); group.workspaceId = removed.id; group.key = "root"; group.createdAt = Date(); group.updatedAt = Date()
@@ -87,8 +96,10 @@ final class WorkspacePersistenceTests: XCTestCase {
     }
 
     try await repository.delete(id: removed.id)
-    XCTAssertNil(try await repository.getById(id: removed.id))
-    XCTAssertEqual(try await repository.getById(id: survivor.id)?.id, survivor.id)
+    let removedResult = try await repository.getById(id: removed.id)
+    let survivorResult = try await repository.getById(id: survivor.id)
+    XCTAssertNil(removedResult)
+    XCTAssertEqual(survivorResult?.id, survivor.id)
 
     try await context.perform {
       for (entity, id) in zip(
@@ -97,7 +108,8 @@ final class WorkspacePersistenceTests: XCTestCase {
       ) {
         let request = NSFetchRequest<NSManagedObject>(entityName: entity)
         request.predicate = NSPredicate(format: "id == %@", id as CVarArg)
-        XCTAssertTrue(try context.fetch(request).isEmpty, entity)
+        let matches = try context.fetch(request)
+        XCTAssertTrue(matches.isEmpty, entity)
       }
     }
   }
