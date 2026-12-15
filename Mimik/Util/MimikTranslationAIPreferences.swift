@@ -51,6 +51,18 @@ enum MimikTranslationAIPreferences {
       }
     }
 
+    /// Cloud API providers (billable keys, less mature UI).
+    var isExperimental: Bool {
+      switch self {
+      case .ollama, .lmStudio: return false
+      case .openAI, .anthropic, .cursor, .gemini: return true
+      }
+    }
+
+    var settingsPickerLabel: String {
+      isExperimental ? "\(displayName) — Experimental" : displayName
+    }
+
     var settingsSectionTitle: String {
       switch self {
       case .ollama: return "Ollama"
@@ -70,7 +82,7 @@ enum MimikTranslationAIPreferences {
       case .lmStudio:
         return "Strings you translate are sent to your local LM Studio server. Nothing goes to Mimik's servers."
       case .openAI:
-        return "Strings, language codes, and key names are sent to OpenAI (api.openai.com) under their terms."
+        return "Strings are sent to OpenAI’s developer API (api.openai.com), not the chatgpt.com app. ChatGPT Plus is a separate product—it does not include API usage. You need a Platform API key and prepaid API credits/billing."
       case .anthropic:
         return "Strings, language codes, and key names are sent to Anthropic (api.anthropic.com) under their terms."
       case .cursor:
@@ -218,10 +230,7 @@ enum MimikTranslationAIPreferences {
   }
 
   static func hasAPIKey(account: String) -> Bool {
-    guard let key = MimikKeychain.get(account: account)?
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-    else { return false }
-    return !key.isEmpty
+    MimikKeychain.translationAIAPIKey(account: account) != nil
   }
 
   static func normalizedOllamaBaseURL() -> URL? {

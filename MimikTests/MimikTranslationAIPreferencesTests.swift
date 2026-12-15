@@ -15,6 +15,20 @@ final class MimikTranslationAIPreferencesTests: XCTestCase {
     super.tearDown()
   }
 
+  func testExperimentalProvidersAreCloudOnly() {
+    XCTAssertFalse(MimikTranslationAIPreferences.Provider.ollama.isExperimental)
+    XCTAssertFalse(MimikTranslationAIPreferences.Provider.lmStudio.isExperimental)
+    for provider in [
+      MimikTranslationAIPreferences.Provider.openAI,
+      .anthropic,
+      .cursor,
+      .gemini,
+    ] {
+      XCTAssertTrue(provider.isExperimental)
+      XCTAssertTrue(provider.settingsPickerLabel.contains("Experimental"))
+    }
+  }
+
   func testOllamaCanListModelsWithoutModelName() {
     MimikTranslationAIPreferences.isEnabled = true
     MimikTranslationAIPreferences.provider = .ollama

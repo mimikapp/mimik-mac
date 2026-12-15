@@ -7,7 +7,7 @@ import Foundation
 
 enum MimikTerms {
   /// Bump when `terms-and-conditions.md` changes materially; users must re-accept.
-  static let currentVersion = "2026.12.1"
+  static let currentVersion = "2026.12.15"
 
   static var markdown: String {
     if let url = Bundle.main.url(

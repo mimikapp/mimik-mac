@@ -15,16 +15,18 @@ struct TranslationAISettingsView: View {
     Form {
       Section {
         Toggle("Enable Translation AI", isOn: $viewModel.isEnabled)
-          .onChange(of: viewModel.isEnabled) { _, _ in viewModel.persist() }
+          .onChange(of: viewModel.isEnabled) { _, enabled in
+            if !enabled { viewModel.resetActionFeedback() }
+            viewModel.persist()
+          }
 
         Picker("Provider", selection: $viewModel.provider) {
           ForEach(MimikTranslationAIPreferences.Provider.allCases) { provider in
-            Text(provider.displayName).tag(provider)
+            Text(provider.settingsPickerLabel).tag(provider)
           }
         }
         .onChange(of: viewModel.provider) { _, _ in
-          viewModel.availableModels = []
-          viewModel.persist()
+          viewModel.providerDidChange()
         }
       } header: {
         Text("Translation AI")
@@ -42,6 +44,15 @@ struct TranslationAISettingsView: View {
             .textSelection(.enabled)
         } header: {
           Text("Privacy")
+        } footer: {
+          if viewModel.provider.isExperimental {
+            Text(
+              "Experimental: requires your own API key and provider billing (credits). Local Ollama and LM Studio are the supported path for everyday use."
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+          }
         }
 
         switch viewModel.provider {
@@ -55,7 +66,15 @@ struct TranslationAISettingsView: View {
             apiKey: $viewModel.openAIAPIKey,
             hasStoredKey: viewModel.hasOpenAIAPIKey,
             model: $viewModel.openAIModel,
-            apiKeyFooter: "Create an API key at platform.openai.com."
+            apiKeyFooter:
+              "ChatGPT Plus does not pay for this. Create an API key and set up billing on [platform.openai.com](https://platform.openai.com/api-keys) (prepaid API credits, pay-as-you-go).",
+            removeStoredKey: {
+              viewModel.clearStoredAPIKey(
+                account: "openai.apiKey",
+                field: \.openAIAPIKey,
+                hasFlag: \.hasOpenAIAPIKey
+              )
+            }
           )
         case .anthropic:
           cloudAPISection(
@@ -63,7 +82,15 @@ struct TranslationAISettingsView: View {
             apiKey: $viewModel.anthropicAPIKey,
             hasStoredKey: viewModel.hasAnthropicAPIKey,
             model: $viewModel.anthropicModel,
-            apiKeyFooter: "Create an API key in the Anthropic console."
+            apiKeyFooter:
+              "Create an API key in the [Anthropic console](https://console.anthropic.com/settings/keys).",
+            removeStoredKey: {
+              viewModel.clearStoredAPIKey(
+                account: "anthropic.apiKey",
+                field: \.anthropicAPIKey,
+                hasFlag: \.hasAnthropicAPIKey
+              )
+            }
           )
         case .cursor:
           cursorSection
@@ -73,7 +100,15 @@ struct TranslationAISettingsView: View {
             apiKey: $viewModel.geminiAPIKey,
             hasStoredKey: viewModel.hasGeminiAPIKey,
             model: $viewModel.geminiModel,
-            apiKeyFooter: "Create an API key in Google AI Studio (aistudio.google.com)."
+            apiKeyFooter:
+              "Create an API key in [Google AI Studio](https://aistudio.google.com/apikey).",
+            removeStoredKey: {
+              viewModel.clearStoredAPIKey(
+                account: "gemini.apiKey",
+                field: \.geminiAPIKey,
+                hasFlag: \.hasGeminiAPIKey
+              )
+            }
           )
         }
 
@@ -126,10 +161,17 @@ struct TranslationAISettingsView: View {
 
   @ViewBuilder
   private var cursorSection: some View {
-    Section("Cursor") {
+    Section {
       apiKeyField(
         text: $viewModel.cursorAPIKey,
-        hasStoredKey: viewModel.hasCursorAPIKey
+        hasStoredKey: viewModel.hasCursorAPIKey,
+        removeStoredKey: {
+          viewModel.clearStoredAPIKey(
+            account: "cursor.apiKey",
+            field: \.cursorAPIKey,
+            hasFlag: \.hasCursorAPIKey
+          )
+        }
       )
       TextField("API base URL", text: $viewModel.cursorBaseURL)
         .textFieldStyle(.roundedBorder)
@@ -156,6 +198,8 @@ struct TranslationAISettingsView: View {
       }
 
       modelRow(model: $viewModel.cursorModel, manualPlaceholder: "Model ID")
+    } header: {
+      providerSectionHeader("Cursor", experimental: true)
     }
   }
 
@@ -165,19 +209,59 @@ struct TranslationAISettingsView: View {
     apiKey: Binding<String>,
     hasStoredKey: Bool,
     model: Binding<String>,
-    apiKeyFooter: String
+    apiKeyFooter: String,
+    removeStoredKey: @escaping () -> Void
   ) -> some View {
-    Section(title) {
-      apiKeyField(text: apiKey, hasStoredKey: hasStoredKey)
-      Text(apiKeyFooter)
-        .font(.caption)
-        .foregroundStyle(.secondary)
+    Section {
+      apiKeyField(text: apiKey, hasStoredKey: hasStoredKey, removeStoredKey: removeStoredKey)
+      settingsCaptionMarkdown(apiKeyFooter)
       modelRow(model: model, manualPlaceholder: "Model ID")
+    } header: {
+      providerSectionHeader(title, experimental: true)
     }
   }
 
   @ViewBuilder
-  private func apiKeyField(text: Binding<String>, hasStoredKey: Bool) -> some View {
+  private func providerSectionHeader(_ title: String, experimental: Bool) -> some View {
+    HStack(spacing: 8) {
+      Text(title)
+      if experimental {
+        Text("Experimental")
+          .font(.caption2.weight(.semibold))
+          .foregroundStyle(.orange)
+          .padding(.horizontal, 6)
+          .padding(.vertical, 2)
+          .background(Capsule().fill(Color.orange.opacity(0.14)))
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func settingsCaptionMarkdown(_ source: String) -> some View {
+    if let attributed = try? AttributedString(
+      markdown: source,
+      options: AttributedString.MarkdownParsingOptions(
+        interpretedSyntax: .inlineOnlyPreservingWhitespace
+      )
+    ) {
+      Text(attributed)
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+    } else {
+      Text(source)
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
+  @ViewBuilder
+  private func apiKeyField(
+    text: Binding<String>,
+    hasStoredKey: Bool,
+    removeStoredKey: (() -> Void)? = nil
+  ) -> some View {
     SecureField(hasStoredKey ? "New API key (optional)" : "API key", text: text)
       .textFieldStyle(.roundedBorder)
       .onSubmit { viewModel.persist() }
@@ -185,6 +269,10 @@ struct TranslationAISettingsView: View {
       Text("A key is stored in Keychain. Type here only to replace it.")
         .font(.caption2)
         .foregroundStyle(.secondary)
+      if let removeStoredKey {
+        Button("Remove stored API key…", role: .destructive, action: removeStoredKey)
+          .font(.caption)
+      }
     }
   }
 
@@ -205,7 +293,9 @@ struct TranslationAISettingsView: View {
       }
 
       Button("Load models") {
-        viewModel.refreshModels()
+        viewModel.runAfterFieldEditingCommits {
+          viewModel.refreshModels()
+        }
       }
       .disabled(viewModel.modelsState.loading)
     }
@@ -219,11 +309,14 @@ struct TranslationAISettingsView: View {
       }
       if let error = viewModel.modelsState.error ?? viewModel.testState.error {
         Text(error)
-          .font(.caption)
+          .font(.callout)
           .foregroundStyle(.red)
+          .fixedSize(horizontal: false, vertical: true)
       }
       Button("Test connection") {
-        viewModel.testConnection()
+        viewModel.runAfterFieldEditingCommits {
+          viewModel.testConnection()
+        }
       }
       .disabled(viewModel.testState.loading)
     }

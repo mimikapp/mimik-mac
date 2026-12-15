@@ -23,9 +23,9 @@ final class SettingsSecurityTests: XCTestCase {
     XCTAssertTrue(MimikTranslationAIPreferences.isConfigured)
   }
 
-  func testKeychainRoundTripsDataProtectionItemAndClearsIt() throws {
+  func testKeychainRoundTripsTranslationAIItemAndClearsIt() throws {
     try XCTSkipUnless(MimikKeychain.set("secret-value", account: "mimik.tests.key"), "Keychain unavailable in this test environment")
-    try XCTSkipUnless(MimikKeychain.get(account: "mimik.tests.key") == "secret-value", "Data Protection Keychain unavailable in this test environment")
+    try XCTSkipUnless(MimikKeychain.get(account: "mimik.tests.key") == "secret-value", "Keychain unavailable in this test environment")
     XCTAssertEqual(MimikKeychain.get(account: "mimik.tests.key"), "secret-value")
     XCTAssertTrue(MimikKeychain.set("", account: "mimik.tests.key"))
     XCTAssertNil(MimikKeychain.get(account: "mimik.tests.key"))

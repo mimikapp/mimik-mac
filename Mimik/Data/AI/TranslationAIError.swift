@@ -70,6 +70,34 @@ enum TranslationAIError: LocalizedError {
     return "Finish provider setup in Translation AI Settings."
   }
 
+  private static func httpStatusMessage(code: Int, body: String, providerName: String) -> String {
+    if code == 401, MimikTranslationAIPreferences.provider == .openAI {
+      let detail = openAIErrorMessage(from: body)
+        .map { TranslationAIResponseSanitizer.sanitizeHTTPBody($0) }
+      var message =
+        "OpenAI rejected this API key or account has no API credits. ChatGPT Plus does not cover the API—use platform.openai.com with billing enabled. Paste only the sk-… key, not “Bearer …”."
+      if let detail, !detail.isEmpty {
+        message += " OpenAI says: \(detail)"
+      }
+      return message
+    }
+
+    let snippet = TranslationAIResponseSanitizer.sanitizeHTTPBody(body)
+    if snippet.isEmpty {
+      return "\(providerName) request failed (HTTP \(code))."
+    }
+    return "\(providerName) request failed (HTTP \(code)): \(snippet)"
+  }
+
+  private static func openAIErrorMessage(from body: String) -> String? {
+    guard let data = body.data(using: .utf8) else { return nil }
+    struct Envelope: Decodable {
+      struct Err: Decodable { let message: String }
+      let error: Err
+    }
+    return (try? JSONDecoder().decode(Envelope.self, from: data))?.error.message
+  }
+
   var errorDescription: String? {
     switch self {
     case .notConfigured:
@@ -81,11 +109,7 @@ enum TranslationAIError: LocalizedError {
     case .invalidBaseURL(let providerName):
       return "\(providerName) base URL is invalid."
     case .httpStatus(let code, let body, let providerName):
-      let snippet = TranslationAIResponseSanitizer.sanitizeHTTPBody(body)
-      if snippet.isEmpty {
-        return "\(providerName) request failed (HTTP \(code))."
-      }
-      return "\(providerName) request failed (HTTP \(code)): \(snippet)"
+      return Self.httpStatusMessage(code: code, body: body, providerName: providerName)
     case .transport(let error, let providerName):
       return "Couldn't reach \(providerName): \(error.localizedDescription)"
     case .decodingFailed(let providerName):

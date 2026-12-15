@@ -62,10 +62,9 @@ final class AnthropicTranslationAIClient: TranslationAIClient, @unchecked Sendab
   }
 
   private func apiKey() throws -> String {
-    guard let key = MimikKeychain.get(account: "anthropic.apiKey")?
-      .trimmingCharacters(in: .whitespacesAndNewlines),
-      !key.isEmpty
-    else { throw TranslationAIError.notConfigured }
+    guard let key = MimikKeychain.translationAIAPIKey(account: "anthropic.apiKey") else {
+      throw TranslationAIError.notConfigured
+    }
     return key
   }
 }

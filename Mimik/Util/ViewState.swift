@@ -43,7 +43,7 @@ extension ViewState {
   }
   
   static func loading() -> ViewState<T> {
-    ViewState(loading: true)
+    ViewState(loading: true, data: nil, error: nil)
   }
 
   static func success(data: T) -> ViewState<T> {

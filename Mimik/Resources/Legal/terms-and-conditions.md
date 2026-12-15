@@ -1,7 +1,7 @@
 # Mimik Terms of Use
 
-**Version:** 0.1.0 (2026.12.13)  
-**Last updated:** 13 December 2026
+**Version:** 0.1.0 (2026.12.15)  
+**Last updated:** 15 December 2026
 
 These Terms of Use (“Terms”) govern your use of **Mimik**, the macOS application for managing app translations (the “App”), published by the Mimik open-source project (“we”, “us”). By installing or using the App, you agree to these Terms. If you do not agree, do not use the App.
 
@@ -104,4 +104,4 @@ We may update these Terms by shipping a new **Terms version** with the App. Cont
 
 ---
 
-_By selecting “I agree” in Mimik, you confirm that you have read and accept these Terms of Use (version 0.1.0 (2026.12.13))._
+_By selecting “I agree” in Mimik, you confirm that you have read and accept these Terms of Use (version 0.1.0 (2026.12.15))._

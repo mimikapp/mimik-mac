@@ -75,10 +75,9 @@ final class GeminiTranslationAIClient: TranslationAIClient, @unchecked Sendable 
   }
 
   private func attachAPIKey(to request: inout URLRequest) throws {
-    guard let key = MimikKeychain.get(account: "gemini.apiKey")?
-      .trimmingCharacters(in: .whitespacesAndNewlines),
-      !key.isEmpty
-    else { throw TranslationAIError.notConfigured }
+    guard let key = MimikKeychain.translationAIAPIKey(account: "gemini.apiKey") else {
+      throw TranslationAIError.notConfigured
+    }
     request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
   }
 

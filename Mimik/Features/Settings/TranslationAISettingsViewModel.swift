@@ -4,6 +4,9 @@
 //
 
 import Foundation
+#if os(macOS)
+import AppKit
+#endif
 
 @Observable
 final class TranslationAISettingsViewModel {
@@ -43,6 +46,9 @@ final class TranslationAISettingsViewModel {
   var testState: ViewState<String> = .idle()
   var statusMessage: String?
 
+  /// Set when the user entered a key but Keychain storage failed on the last `persist()`.
+  private(set) var lastAPIKeyKeychainSaveFailed = false
+
   func loadFromPreferences() {
     isEnabled = MimikTranslationAIPreferences.isEnabled
     provider = MimikTranslationAIPreferences.provider
@@ -59,6 +65,18 @@ final class TranslationAISettingsViewModel {
     refreshAPIKeyPresenceFlags()
     clearSensitiveFieldsFromMemory()
     availableModels = []
+  }
+
+  func providerDidChange() {
+    availableModels = []
+    resetActionFeedback()
+    persist()
+  }
+
+  func resetActionFeedback() {
+    modelsState = .idle()
+    testState = .idle()
+    statusMessage = nil
   }
 
   func persist() {
@@ -82,11 +100,32 @@ final class TranslationAISettingsViewModel {
       .trimmingCharacters(in: .whitespacesAndNewlines)
     MimikTranslationAIPreferences.cursorAllowsCustomAPIHost = cursorAllowsCustomAPIHost
 
+    lastAPIKeyKeychainSaveFailed = false
     persistAPIKeyIfNeeded(openAIAPIKey, account: "openai.apiKey", hasFlag: \.hasOpenAIAPIKey)
     persistAPIKeyIfNeeded(anthropicAPIKey, account: "anthropic.apiKey", hasFlag: \.hasAnthropicAPIKey)
     persistAPIKeyIfNeeded(cursorAPIKey, account: "cursor.apiKey", hasFlag: \.hasCursorAPIKey)
     persistAPIKeyIfNeeded(geminiAPIKey, account: "gemini.apiKey", hasFlag: \.hasGeminiAPIKey)
-    clearSensitiveFieldsFromMemory()
+  }
+
+  /// Ends active text editing so `SecureField` bindings flush before save (macOS).
+  static func endActiveFieldEditing() {
+    #if os(macOS)
+    NSApp.keyWindow?.makeFirstResponder(nil)
+    #endif
+  }
+
+  /// Call before Load models / Test connection so pasted keys are committed to the view model.
+  func runAfterFieldEditingCommits(_ action: @escaping () -> Void) {
+    Self.endActiveFieldEditing()
+    DispatchQueue.main.async(execute: action)
+  }
+
+  func clearStoredAPIKey(account: String, field: ReferenceWritableKeyPath<TranslationAISettingsViewModel, String>, hasFlag: ReferenceWritableKeyPath<TranslationAISettingsViewModel, Bool>) {
+    _ = MimikKeychain.set("", account: account)
+    self[keyPath: field] = ""
+    self[keyPath: hasFlag] = false
+    availableModels = []
+    resetActionFeedback()
   }
 
   func clearSensitiveFieldsFromMemory() {
@@ -98,8 +137,13 @@ final class TranslationAISettingsViewModel {
 
   func refreshModels() {
     persist()
-    modelsState = .loading()
+    testState = .idle()
     statusMessage = nil
+    if let blocking = providerActionBlockingMessage(requiresFullConfiguration: false) {
+      modelsState = .failure(error: blocking)
+      return
+    }
+    modelsState = .loading()
     Task {
       do {
         let models = try await aiUsecase.listAvailableModels()
@@ -122,8 +166,13 @@ final class TranslationAISettingsViewModel {
 
   func testConnection() {
     persist()
-    testState = .loading()
+    modelsState = .idle()
     statusMessage = nil
+    if let blocking = providerActionBlockingMessage(requiresFullConfiguration: true) {
+      testState = .failure(error: blocking)
+      return
+    }
+    testState = .loading()
     Task {
       do {
         let sample = try await aiUsecase.testTranslateSample()
@@ -149,11 +198,29 @@ final class TranslationAISettingsViewModel {
     account: String,
     hasFlag: ReferenceWritableKeyPath<TranslationAISettingsViewModel, Bool>
   ) {
-    let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    let trimmed = MimikTranslationAIAPIKeys.normalize(value)
     guard !trimmed.isEmpty else { return }
-    if MimikKeychain.set(trimmed, account: account) {
+    if MimikKeychain.setTranslationAIAPIKey(trimmed, account: account) {
       self[keyPath: hasFlag] = true
+    } else {
+      lastAPIKeyKeychainSaveFailed = true
     }
+  }
+
+  private func providerActionBlockingMessage(requiresFullConfiguration: Bool) -> String? {
+    if lastAPIKeyKeychainSaveFailed {
+      return "Couldn't save the API key to the Mac Keychain. Quit and reopen Mimik, then try again."
+    }
+    if requiresFullConfiguration {
+      guard MimikTranslationAIPreferences.isConfigured else {
+        return TranslationAIError.notConfigured.localizedDescription
+      }
+    } else {
+      guard MimikTranslationAIPreferences.canListModels else {
+        return TranslationAIError.notConfigured.localizedDescription
+      }
+    }
+    return nil
   }
 
   private func refreshAPIKeyPresenceFlags() {

@@ -60,7 +60,11 @@ final class AIClientTests: XCTestCase {
 
   func testOpenAICompatibleClientSendsBearerAuthentication() async throws {
     MimikTranslationAIPreferences.provider = .openAI
-    try XCTSkipUnless(MimikKeychain.set("secret-key", account: "openai.apiKey") && MimikKeychain.get(account: "openai.apiKey") == "secret-key", "Keychain unavailable in this test environment")
+    try XCTSkipUnless(
+      MimikKeychain.setTranslationAIAPIKey("secret-key", account: "openai.apiKey")
+        && MimikKeychain.translationAIAPIKey(account: "openai.apiKey") == "secret-key",
+      "Keychain unavailable in this test environment"
+    )
     var authorization: String?
     MockURLProtocol.handler = { request in
       authorization = request.value(forHTTPHeaderField: "Authorization")
@@ -70,6 +74,22 @@ final class AIClientTests: XCTestCase {
     let translation = try await client.translate(request())
     XCTAssertEqual(translation, "Translated")
     XCTAssertEqual(authorization, "Bearer secret-key")
+  }
+
+  func testOpenAICompatibleClientStripsBearerPrefixFromStoredKey() async throws {
+    MimikTranslationAIPreferences.provider = .openAI
+    try XCTSkipUnless(
+      MimikKeychain.setTranslationAIAPIKey("Bearer sk-test-key", account: "openai.apiKey"),
+      "Keychain unavailable in this test environment"
+    )
+    var authorization: String?
+    MockURLProtocol.handler = { request in
+      authorization = request.value(forHTTPHeaderField: "Authorization")
+      return .init(body: Data(#"{"data":[{"id":"gpt-test"}]}"#.utf8))
+    }
+    let client = OpenAICompatibleTranslationAIClient(profile: .openAI, session: session)
+    _ = try await client.listModels()
+    XCTAssertEqual(authorization, "Bearer sk-test-key")
   }
 
   func testHTTPErrorsAreSanitizedAndMalformedResponsesFail() async throws {

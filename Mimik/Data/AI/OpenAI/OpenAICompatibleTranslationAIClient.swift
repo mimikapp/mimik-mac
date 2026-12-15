@@ -124,10 +124,7 @@ final class OpenAICompatibleTranslationAIClient: TranslationAIClient, @unchecked
 
   private func attachAuth(to request: inout URLRequest) throws {
     guard profile != .lmStudio else { return }
-    guard let key = MimikKeychain.get(account: profile.keychainAccount)?
-      .trimmingCharacters(in: .whitespacesAndNewlines),
-      !key.isEmpty
-    else {
+    guard let key = MimikKeychain.translationAIAPIKey(account: profile.keychainAccount) else {
       throw TranslationAIError.notConfigured
     }
     request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
