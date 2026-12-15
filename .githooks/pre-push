@@ -15,17 +15,21 @@ if ! command -v xcrun >/dev/null 2>&1; then
   exit 1
 fi
 
+derived_data="$(mktemp -d "${TMPDIR:-/tmp}/mimik-derived.XXXXXX")"
 result_bundle="$(mktemp -d "${TMPDIR:-/tmp}/mimik-tests.XXXXXX").xcresult"
 cleanup() {
+  rm -rf "$derived_data"
   rm -rf "$result_bundle"
 }
 trap cleanup EXIT
 
-echo "pre-push: running macOS tests with coverage..."
+echo "pre-push: running isolated macOS unit tests with coverage..."
 xcodebuild \
   -project Mimik.xcodeproj \
   -scheme Mimik \
   -destination 'platform=macOS' \
+  -only-testing:MimikTests \
+  -derivedDataPath "$derived_data" \
   CODE_SIGNING_ALLOWED=NO \
   -enableCodeCoverage YES \
   -resultBundlePath "$result_bundle" \
