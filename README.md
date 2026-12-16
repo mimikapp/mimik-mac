@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="Mimik/Assets.xcassets/AppIcon.appiconset/mimik-256.png" width="128" height="128" alt="Mimik app icon" />
+  <img src="Replcat/Assets.xcassets/AppIcon.appiconset/Replcat-256.png" width="128" height="128" alt="Replcat app icon" />
 </p>
 
-<h1 align="center">Mimik</h1>
+<h1 align="center">Replcat</h1>
 
 <p align="center"><strong>Open-source native Mac workspace for app strings</strong><br/>Export to every platform, sync with Git, optional local Ollama—not a hosted AI CMS.</p>
 
@@ -18,25 +18,25 @@
 
 ## About
 
-**Mimik** is a native **macOS** app for managing app strings in one workspace and exporting to each platform’s format:
+**Replcat** is a native **macOS** app for managing app strings in one workspace and exporting to each platform’s format:
 
-| Platform | Export |
-|----------|--------|
-| Android | `strings.xml` |
-| iOS | `.strings` |
-| Web / React | JSON |
+| Platform    | Export        | Notes |
+| ----------- | ------------- | ----- |
+| Android     | `strings.xml` | Flat resource names (`group_key`) |
+| iOS         | `.strings`    | Dot-separated keys |
+| Web / React | JSON          | Nested objects per group; locale files like `en.json` |
 
-You work in your **default language**, track progress per key, optionally **translate with local [Ollama](https://ollama.com)** (app-wide, temperature 0), and **sync via Git** when you collaborate. Data stays on your Mac—Core Data plus per-workspace files under `~/Documents/Mimik/Workspaces/`.
+You work in your **default language**, track progress per key, optionally **translate with local [Ollama](https://ollama.com)** (app-wide, temperature 0), and **sync via Git** when you collaborate. Data stays on your Mac—Core Data plus per-workspace files under `~/Documents/Replcat/Workspaces/`.
 
 **Alpha · macOS only.** Early release: main workflows are in place, but UX, edge cases, and file formats will still change. Everything ships from this SwiftUI repo today; Windows/Linux clients are not in progress.
 
-| Stage | Status |
-|-------|--------|
-| **Now** | Alpha (you are here) |
-| **Next** | Beta |
-| **Later** | Stable 1.0 |
+| Stage     | Status               |
+| --------- | -------------------- |
+| **Now**   | Alpha (you are here) |
+| **Next**  | Beta                 |
+| **Later** | Stable 1.0           |
 
-**Early testers welcome:** [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) · [Issues](https://github.com/mimikapp/mimik-mac/issues) · [Help wanted](.github/ISSUE_TEMPLATE/help_wanted.md)
+**Early testers welcome:** [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) · [Issues](https://github.com/replcatapp/replcat-mac/issues) · [Help wanted](.github/ISSUE_TEMPLATE/help_wanted.md)
 
 ---
 
@@ -97,52 +97,76 @@ You work in your **default language**, track progress per key, optionally **tran
   <img src=".github/screenshots/beta-2026-12/11-settings.png" width="88%" alt="Workspace settings" />
 </p>
 
-<p align="center"><sub>Full set: <a href=".github/screenshots/beta-2026-12/">beta-2026-12</a> · also on <a href="https://mimikapp.github.io/#screenshots">mimikapp.github.io</a></sub></p>
+<p align="center"><sub>Full set: <a href=".github/screenshots/beta-2026-12/">beta-2026-12</a> · also on <a href="https://replcatapp.github.io/#screenshots">replcatapp.github.io</a></sub></p>
 
 ---
 
 ## Features {#features}
 
-- **Workspaces** — create, import, backup (`.mimik.json`), rename in Settings
+- **Workspaces** — create, import, backup (`.replcat.json`), rename in Settings
 - **Apps** — multiple targets per workspace; platform-aware export
 - **Languages** — catalog + active locales; default drives AI source
 - **Translations** — nested groups, keys, completion per key, search
 - **Per-app** — exclude keys from an app; override strings when needed
-- **Export** — XML, `.strings`, JSON
+- **Export** — XML, `.strings`, and nested JSON (per app, per language)
 - **Version control** — init repo, commit snapshots, sync from remote (ID merge), push
-- **AI translate** — Ollama or cloud APIs from **Mimik → Settings → Translation AI**; fill missing or bulk-translate groups
+- **AI translate** — Ollama or cloud APIs from **Replcat → Settings → Translation AI**; fill missing or bulk-translate groups
 
 **Roadmap toward beta:** harden core flows, more AI providers, review/conflict UX, shared constants—not Windows yet.
+
+### JSON export shape
+
+Translation **groups** become nested JSON objects; each **key** is a leaf string. That matches how i18next-style React projects expect locale files on disk.
+
+Sometimes a key shares a path with children—for example a `delete` string at the workspace root and a `delete` **group** with keys like `account`. JSON cannot store both a string and an object on the same key, so Replcat keeps the parent string on an empty property inside the object. **Import** reads that empty key back as the parent path (round-trip safe):
+
+```json
+{
+  "delete": {
+    "": "Delete",
+    "account": "Delete account",
+    "account_warning": "This action is permanent and cannot be undone."
+  }
+}
+```
+
+XML and `.strings` still reject true name collisions (duplicate flattened output names). JSON allows the pattern above.
 
 ---
 
 ## Alternatives {#alternatives}
 
-| Tool | Mimik difference |
-|------|------------------|
+| Tool                                                                                              | Replcat difference                                   |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | [Lokalise](https://lokalise.com/), [Phrase](https://phrase.com/), [Crowdin](https://crowdin.com/) | No required SaaS; native Mac; Git-friendly snapshots |
-| [POEditor](https://poeditor.com/), [Locize](https://locize.com/) | Offline desk app; multi-platform export in one place |
-| Spreadsheets | Structure, exports, VCS, optional local AI |
-| Xcode String Catalogs alone | Same workspace covers Android & web |
-| [Weblate](https://weblate.org/) | Desktop UX; no server to host |
+| [POEditor](https://poeditor.com/), [Locize](https://locize.com/)                                  | Offline desk app; multi-platform export in one place |
+| Spreadsheets                                                                                      | Structure, exports, VCS, optional local AI           |
+| Xcode String Catalogs alone                                                                       | Same workspace covers Android & web                  |
+| [Weblate](https://weblate.org/)                                                                   | Desktop UX; no server to host                        |
 
 ---
 
 ## Quick start {#quick-start}
 
 ```bash
-git clone https://github.com/mimikapp/mimik-mac.git
-cd mimik-mac
-open Mimik.xcodeproj
+git clone https://github.com/replcatapp/replcat-mac.git
+cd replcat-mac
+open Replcat.xcodeproj
 ```
 
-Run the **Mimik** scheme (macOS). Requires **Xcode 26+** ([CI](.github/workflows/build.yaml)).
+Run the **Replcat** scheme (macOS). Requires **Xcode 26+** ([CI](.github/workflows/build.yaml)).
 
-**Alpha DMG (no Xcode):** push a tag like `alpha-0.2.0` on `main` to publish a [GitHub Release](https://github.com/mimikapp/mimik-mac/releases) (legacy `pre-beta-*` tags still work in CI). Download the latest alpha build:
+**Alpha DMG (no Xcode):** push a tag like `alpha-0.2.0` on `main` to publish a [GitHub Release](https://github.com/replcatapp/replcat-mac/releases) (legacy `pre-beta-*` tags still work in CI). Download the latest alpha build:
 
-https://github.com/mimikapp/mimik-mac/releases/latest/download/mimik.dmg
+https://github.com/replcatapp/replcat-mac/releases/latest/download/replcat.dmg
 
 Optional: install [Ollama](https://ollama.com), then enable **Translation AI** in app Settings.
+
+If macOS blocks the downloaded app, run the one-liner from the [website install section](https://replcatapp.github.io/#open-replcat) or:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/replcatapp/replcat-mac/main/scripts/allow-replcat.sh | bash
+```
 
 ---
 
@@ -157,10 +181,10 @@ SwiftUI → Use cases → Repositories → Core Data
 ---
 
 <p align="center">
-  <a href="https://github.com/mimikapp/mimik-mac/issues">Issues</a> ·
+  <a href="https://github.com/replcatapp/replcat-mac/issues">Issues</a> ·
   <a href="docs/CONTRIBUTING.md">Contributing</a> ·
-  <a href="https://mimikapp.github.io">Website</a> ·
-  <a href="https://github.com/mimikapp">@mimikapp</a>
+  <a href="https://replcatapp.github.io">Website</a> ·
+  <a href="https://github.com/replcatapp">@replcatapp</a>
 </p>
 
 <p align="center"><sub>Change once, reflect everywhere.</sub></p>

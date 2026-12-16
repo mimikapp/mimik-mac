@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Builds a drag-to-Applications installer DMG for Mimik.
-# Usage: ./scripts/create-mimik-dmg.sh <path-to-Mimik.app> [output.dmg]
+# Builds a drag-to-Applications installer DMG for Replcat.
+# Usage: ./scripts/create-replcat-dmg.sh <path-to-Replcat.app> [output.dmg]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-APP_INPUT="${1:?Usage: $0 /path/to/Mimik.app [mimik.dmg]}"
-OUTPUT_DMG="${2:-$ROOT/mimik.dmg}"
-VOLNAME="Mimik"
+APP_INPUT="${1:?Usage: $0 /path/to/Replcat.app [replcat.dmg]}"
+OUTPUT_DMG="${2:-$ROOT/replcat.dmg}"
+VOLNAME="Replcat"
 BACKGROUND="$ROOT/scripts/dmg/background.png"
 
 if [[ ! -d "$APP_INPUT" ]]; then

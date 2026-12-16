@@ -1,15 +1,15 @@
-# Mimik Terms of Use
+# Replcat Terms of Use
 
 **Version:** 2026.12.1  
 **Last updated:** 13 December 2026
 
-These Terms of Use (“Terms”) govern your use of **Mimik**, the macOS application for managing app translations (the “App”), published by the Mimik open-source project (“we”, “us”). By installing or using the App, you agree to these Terms. If you do not agree, do not use the App.
+These Terms of Use (“Terms”) govern your use of **Replcat**, the macOS application for managing app translations (the “App”), published by the Replcat open-source project (“we”, “us”). By installing or using the App, you agree to these Terms. If you do not agree, do not use the App.
 
 ---
 
 ## 1. Alpha software
 
-Mimik is in an **alpha** stage. Features, user interface, file formats, and behavior may change without notice. Builds may contain defects. You use the App **at your own risk**.
+Replcat is in an **alpha** stage. Features, user interface, file formats, and behavior may change without notice. Builds may contain defects. You use the App **at your own risk**.
 
 We may ship updates via GitHub Releases. You are responsible for downloading updates if you want them. We do not guarantee uninterrupted availability of downloads or issue tracking.
 
@@ -28,7 +28,7 @@ These Terms add **usage rules** for the distributed application binary and hoste
 - Translation data, workspaces, and files you create or import remain **yours**.
 - Data is stored **locally on your Mac** (and in Git repositories you configure). We do not operate a hosted translation backend for your workspace content.
 - You are responsible for **backups**, access control on your machine, and any Git remotes you connect.
-- You must ensure you have the right to store and process any strings or personal data you put into Mimik.
+- You must ensure you have the right to store and process any strings or personal data you put into Replcat.
 
 ---
 
@@ -65,13 +65,13 @@ You agree not to:
 - Use the App in violation of applicable law.
 - Reverse engineer or attack the App except where the GPL or law expressly allows.
 - Use the App to infringe intellectual property or privacy rights of others.
-- Misrepresent affiliation with the Mimik project.
+- Misrepresent affiliation with the Replcat project.
 
 ---
 
 ## 8. Privacy
 
-Mimik is designed to be **local-first**. We do not collect analytics or account data through the App itself. Optional cloud features (AI providers, Git remotes, GitHub in the browser) are governed by those services.
+Replcat is designed to be **local-first**. We do not collect analytics or account data through the App itself. Optional cloud features (AI providers, Git remotes, GitHub in the browser) are governed by those services.
 
 ---
 
@@ -99,9 +99,9 @@ We may update these Terms by shipping a new **Terms version** with the App. Cont
 
 ## 12. Contact and repository
 
-- Source and releases: [github.com/mimikapp/mimik-mac](https://github.com/mimikapp/mimik-mac)
+- Source and releases: [github.com/replcatapp/replcat-mac](https://github.com/replcatapp/replcat-mac)
 - Bug reports: GitHub Issues on that repository
 
 ---
 
-_By selecting “I agree” in Mimik, you confirm that you have read and accept these Terms of Use (version 0.1.0 (2026.12.13))._
+_By selecting “I agree” in Replcat, you confirm that you have read and accept these Terms of Use (version 0.1.0 (2026.12.13))._

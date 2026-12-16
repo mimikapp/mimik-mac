@@ -50,7 +50,7 @@ let labelAttrs: [NSAttributedString.Key: Any] = [
   .font: NSFont.systemFont(ofSize: 13, weight: .medium),
   .foregroundColor: NSColor(calibratedWhite: 0.35, alpha: 1),
 ]
-let drag = "Drag Mimik here" as NSString
+let drag = "Drag Replcat here" as NSString
 let dragSize = drag.size(withAttributes: labelAttrs)
 drag.draw(
   at: NSPoint(x: 410 - dragSize.width / 2, y: 130),

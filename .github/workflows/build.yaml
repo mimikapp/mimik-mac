@@ -1,5 +1,5 @@
 name: Build macOS App and Upload DMG
-run-name: mimik-${{ github.run_number }} · ${{ github.ref_name }} · ${{ github.sha }}
+run-name: replcat-${{ github.run_number }} · ${{ github.ref_name }} · ${{ github.sha }}
 
 on:
   push:
@@ -57,7 +57,7 @@ jobs:
       - name: Run macOS tests
         run: |
           xcodebuild \
-            -scheme "Mimik" \
+            -scheme "Replcat" \
             -configuration Debug \
             -destination 'platform=macOS' \
             CODE_SIGNING_ALLOWED=NO \
@@ -67,7 +67,7 @@ jobs:
         if: github.event_name != 'pull_request'
         run: |
           xcodebuild \
-            -scheme "Mimik" \
+            -scheme "Replcat" \
             -configuration Release \
             -archivePath build/App.xcarchive \
             archive
@@ -83,9 +83,9 @@ jobs:
       - name: Create DMG
         if: github.event_name != 'pull_request'
         run: |
-          chmod +x scripts/create-mimik-dmg.sh
+          chmod +x scripts/create-replcat-dmg.sh
           APP_PATH="$(ls -d build/export/*.app | head -1)"
-          ./scripts/create-mimik-dmg.sh "$APP_PATH" mimik.dmg
+          ./scripts/create-replcat-dmg.sh "$APP_PATH" replcat.dmg
 
       - name: Artifact label (date + commit)
         id: artifact
@@ -93,22 +93,22 @@ jobs:
         run: |
           SHORT_SHA="${GITHUB_SHA::7}"
           DATE_UTC=$(date -u +%Y-%m-%d)
-          echo "name=mimik-dmg-${DATE_UTC}-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "name=replcat-dmg-${DATE_UTC}-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Upload DMG Artifact
         uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
         with:
           name: ${{ steps.artifact.outputs.name }}
-          path: mimik.dmg
+          path: replcat.dmg
           retention-days: 14
 
       - name: Stash DMG for release job
         if: startsWith(github.ref, 'refs/tags/alpha') || startsWith(github.ref, 'refs/tags/pre-beta')
         uses: actions/upload-artifact@v4
         with:
-          name: mimik-release-dmg
-          path: mimik.dmg
+          name: replcat-release-dmg
+          path: replcat.dmg
           retention-days: 1
 
   release:
@@ -124,21 +124,21 @@ jobs:
       - name: Download DMG
         uses: actions/download-artifact@v4
         with:
-          name: mimik-release-dmg
+          name: replcat-release-dmg
 
       - name: Publish alpha GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: Mimik ${{ github.ref_name }}
+          name: Replcat ${{ github.ref_name }}
           prerelease: true
           make_latest: true
           generate_release_notes: true
-          files: mimik.dmg
+          files: replcat.dmg
           body: |
             Alpha macOS build. See the [README](https://github.com/${{ github.repository }}) for stage and expectations.
 
-            **Install:** download `mimik.dmg`, open, drag Mimik to Applications.
+            **Install:** download `replcat.dmg`, open, drag Replcat to Applications.
 
             Stable asset URL for this tag:
-            `https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/mimik.dmg`
+            `https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/replcat.dmg`

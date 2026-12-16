@@ -1,4 +1,4 @@
-BUNDLE_ID="in.mfayaz.mimik"
+BUNDLE_ID="in.mfayaz.replcat"
 
 defaults delete "$BUNDLE_ID"
 
